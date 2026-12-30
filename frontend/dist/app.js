@@ -66,7 +66,9 @@ var RECEPTION_EN = {
       reessayer: "Réessayer", rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
       pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer ».",
       pasLu: "Lecture impossible pour l'instant : voir le message ci-dessus.",
-      attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec", majInconnue: "version inconnue"
+      attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec", majInconnue: "version inconnue",
+      statutAttente: "Prêt à envoyer", statutEnCours: "Envoi en cours", statutFait: "Envoi réussi",
+      statutEchec: "Échec de l'envoi", statutPasLu: "Envoi impossible pour l'instant", separateur: " : "
     },
     en: {
       sousTitre: "Sends your data to the guild server", langue: "Language", jeu: "Game folder",
@@ -87,7 +89,9 @@ var RECEPTION_EN = {
       reessayer: "Try again", rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
       pretLu: "Tick what you want to send, then click “Send”.",
       pasLu: "Cannot read for now: see the message above.",
-      attente: "waiting", en_cours: "running", fait: "done", echec: "failed", majInconnue: "unknown version"
+      attente: "waiting", en_cours: "running", fait: "done", echec: "failed", majInconnue: "unknown version",
+      statutAttente: "Ready to send", statutEnCours: "Sending", statutFait: "Send successful",
+      statutEchec: "Send failed", statutPasLu: "Cannot send for now", separateur: ": "
     }
   };
 
@@ -175,11 +179,15 @@ var RECEPTION_EN = {
     });
   }
 
-  // Draws the steps. Closed by default; opened by itself when a step failed.
+  // Draws the send card: always open, with a global state (colour, text), a counter, a bar and the steps.
   function dessinerEtapes(e) {
     var corps = el("etapes");
     corps.textContent = "";
+    var total = e.etapes.length;
+    var faits = 0;
+    var termines = 0;
     var echec = false;
+    var enCours = null;
     e.etapes.forEach(function (s) {
       var tr = document.createElement("tr");
       var nom = document.createElement("td");
@@ -193,13 +201,57 @@ var RECEPTION_EN = {
       tr.appendChild(state);
       tr.appendChild(ligne);
       corps.appendChild(tr);
-      if (s.etat === "echec") {
+      if (s.etat === "fait") {
+        faits++;
+        termines++;
+      } else if (s.etat === "echec") {
+        termines++;
         echec = true;
       }
+      if (s.etat === "en_cours" && !enCours) {
+        enCours = s;
+      }
     });
-    if (echec || e.erreur) {
-      el("carte-etapes").open = true;
+    if (e.erreur) {
+      echec = true;
     }
+
+    // Global state, in this order: busy, failed, all steps done, waiting.
+    var global;
+    if (e.occupe) {
+      global = "en-cours";
+    } else if (echec) {
+      global = "echec";
+    } else if (total > 0 && faits === total) {
+      global = "fait";
+    } else {
+      global = "attente";
+    }
+
+    var texte;
+    if (global === "en-cours") {
+      texte = t("statutEnCours") + (enCours ? t("separateur") + enCours.nom : "");
+    } else if (global === "echec") {
+      texte = t("statutEchec");
+    } else if (global === "fait") {
+      texte = t("statutFait");
+    } else {
+      texte = t("statutAttente");
+    }
+    // The game files cannot be read: say so, unless a send is running or has failed.
+    if (!e.lu && !e.occupe && !echec) {
+      texte = t("statutPasLu");
+    }
+
+    var carte = el("carte-etapes");
+    carte.className = "carte etapes etat-" + global;
+    el("envoi-statut").textContent = texte;
+    el("envoi-compte").textContent = faits + " / " + total;
+
+    // Share of the steps that are finished (done or failed), in percent.
+    var pourcent = total > 0 ? Math.round((termines / total) * 100) : 0;
+    el("envoi-remplissage").style.width = pourcent + "%";
+    el("envoi-barre").setAttribute("aria-valuenow", String(pourcent));
   }
 
   // Draws the boxes and characters from the server's values. Each click is saved at once, then drawn again.

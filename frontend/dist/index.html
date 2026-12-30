@@ -77,10 +77,47 @@
     }
     .barre .etat { color: var(--muted); font-size: 13px; min-width: 0; }
 
-    details.etapes summary { cursor: pointer; font-family: var(--title); color: var(--muted); font-size: 14px; }
-    details.etapes table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-    details.etapes td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+    /* Send details card: always open, placed above the game folder card. */
+    .etapes table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .etapes td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; color: var(--muted); }
     td.etat { white-space: nowrap; width: 90px; }
+    .envoi-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+    #envoi-statut { font-size: 15px; color: var(--muted); }
+    #envoi-compte { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+
+    /* Progress bar of the send: filled by app.js (width in percent). */
+    .barre-envoi {
+      height: 10px; margin-top: 8px; border-radius: 999px; border: 1px solid var(--line);
+      background: #100e0a; overflow: hidden;
+    }
+    #envoi-remplissage { display: block; height: 100%; width: 0; background: var(--muted); transition: width .3s; }
+
+    /* Colour of the card, set by app.js from the global state of the send. */
+    .etapes.etat-attente { border-color: var(--line); }
+    .etapes.etat-attente #envoi-statut { color: var(--muted); }
+    .etapes.etat-en-cours { border-color: var(--blue); }
+    .etapes.etat-en-cours #envoi-statut { color: var(--blue); }
+    .etapes.etat-en-cours #envoi-remplissage {
+      background-color: var(--blue);
+      background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .22) 0 6px, transparent 6px 12px);
+      background-size: 24px 24px;
+      animation: rayures-envoi 1s linear infinite;
+    }
+    .etapes.etat-fait { border-color: var(--green); }
+    .etapes.etat-fait #envoi-statut { color: var(--green); }
+    .etapes.etat-fait #envoi-remplissage { background: var(--green); }
+    .etapes.etat-echec { border-color: var(--red); }
+    .etapes.etat-echec #envoi-statut { color: var(--red); }
+    .etapes.etat-echec #envoi-remplissage { background: var(--red); }
+
+    @keyframes rayures-envoi {
+      from { background-position: 0 0; }
+      to { background-position: 24px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #envoi-remplissage { transition: none; }
+      .etapes.etat-en-cours #envoi-remplissage { animation: none; }
+    }
     .fait { color: var(--green); }
     .echec { color: var(--red); font-weight: 700; }
     .en_cours { color: var(--blue); font-weight: 700; }
@@ -113,6 +150,17 @@
       <p id="maj-rechargement" class="avis bien" hidden></p>
     </section>
 
+    <!-- Always open, above the game folder card. app.js sets the colour class and the bar. -->
+    <section class="carte etapes" id="carte-etapes">
+      <h2 id="t-etapes"></h2>
+      <div class="envoi-entete">
+        <strong id="envoi-statut" role="status"></strong>
+        <span id="envoi-compte"></span>
+      </div>
+      <div class="barre-envoi" id="envoi-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="envoi-statut"><span id="envoi-remplissage"></span></div>
+      <table><tbody id="etapes"></tbody></table>
+    </section>
+
     <section class="carte" id="carte-dossier">
       <h2 id="t-jeu"></h2>
       <div class="ligne">
@@ -140,10 +188,6 @@
       <p class="note" id="perso-note"></p>
     </section>
 
-    <details class="carte etapes" id="carte-etapes">
-      <summary id="t-etapes"></summary>
-      <table><tbody id="etapes"></tbody></table>
-    </details>
   </div>
 
   <footer class="barre">

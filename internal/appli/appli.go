@@ -354,7 +354,7 @@ func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 		s.rapport = rap.Lignes
 		if err != nil {
 			s.erreur = true
-			s.message = "Rien n'a été envoyé. Corrige le problème, puis clique sur « Envoyer » pour recommencer."
+			s.message = "L'envoi n'est pas complet. Regarde le détail de l'envoi, corrige le problème, puis clique sur « Envoyer » pour recommencer."
 		} else {
 			s.dernier = time.Now().Unix()
 			s.message = "Envoi terminé."
