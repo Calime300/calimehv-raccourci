@@ -69,14 +69,14 @@ func TestReglagesEnvoieLeJeton(t *testing.T) {
 			Format:      1,
 			Boites:      Boites{Stock: true, Scans: true},
 			Personnages: []Personnage{{Nom: "Alina Exemple", Coche: true, Date: 5}},
-			Compte:      []Compte{{Nom: "Alina Exemple"}},
+			NomBnet:     "Alina",
 		})
 	})
 	r, err := c.Reglages()
 	if err != nil {
 		t.Fatalf("Reglages : %v", err)
 	}
-	if !r.Boites.Scans || !r.Boites.Stock || r.Boites.Or || len(r.Personnages) != 1 || len(r.Compte) != 1 {
+	if !r.Boites.Scans || !r.Boites.Stock || r.Boites.Or || len(r.Personnages) != 1 || r.NomBnet != "Alina" {
 		t.Errorf("réglages mal lus : %+v", r)
 	}
 }

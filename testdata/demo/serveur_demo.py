@@ -25,8 +25,7 @@ class Etat:
     def __init__(self):
         self.verrou = threading.Lock()
         self.boites = {"stock": True, "ventes": True, "or": True, "metiers": True, "scans": True}
-        # Characters of the member's account (invented). The addon may know more characters.
-        self.compte = [{"royaume": "Royaume Exemple", "nom": "Exemple Un"}]
+        # Only the characters the member chose are listed; any character of the token's file is accepted.
         self.personnages = {}  # key -> {royaume, nom, coche, date}
         self.efface = 0
 
@@ -35,7 +34,8 @@ class Etat:
             "format": 1,
             "boites": dict(self.boites),
             "personnages": list(self.personnages.values()),
-            "compte": list(self.compte),
+            # The BattleTag without its #1234 part (invented here): the program looks for the folder with this name.
+            "nom_battlenet": "Exemple",
             "efface": self.efface,
         }
 

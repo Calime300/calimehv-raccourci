@@ -74,15 +74,15 @@ const VariableConfig = "CALIMEHV_CONFIG_DIR"
 type Prefs struct {
 	Langue     string `json:"langue"`
 	DossierJeu string `json:"dossier_jeu"`
+	Compte     string `json:"compte"` // the game account folder the member chose ("" when none)
 }
 
 // PersonneVue is one character line of the window.
 type PersonneVue struct {
-	Cle        string `json:"cle"`
-	Nom        string `json:"nom"`
-	Royaume    string `json:"royaume"`
-	Coche      bool   `json:"coche"`
-	DansCompte bool   `json:"dansCompte"`
+	Cle     string `json:"cle"`
+	Nom     string `json:"nom"`
+	Royaume string `json:"royaume"`
+	Coche   bool   `json:"coche"`
 }
 
 // EtapeVue is one step line of the window. Nom and Ligne are already translated.
@@ -106,6 +106,8 @@ type Etat struct {
 	DernierEnvoi  int64          `json:"dernierEnvoi"`
 	Boites        serveur.Boites `json:"boites"`
 	Personnages   []PersonneVue  `json:"personnages"`
+	Comptes       []string       `json:"comptes"`      // account folders to pick from (when the member must choose)
+	CompteChoisi  string         `json:"compteChoisi"` // the account folder in use ("" when none chosen yet)
 	Etapes        []EtapeVue     `json:"etapes"`
 	MiseAJour     MiseAJourVue   `json:"miseAJour"`
 }
@@ -130,6 +132,7 @@ type Service struct {
 	rechargement bool
 	rapport      []string
 	dernier      int64
+	comptes      []string // account folder names the member may pick from
 }
 
 // DossierConfig returns the config folder: the environment variable when set, else the user's folder.
@@ -185,6 +188,7 @@ func (s *Service) Rafraichir() Etat {
 	s.maj.erreur = false
 	s.maj.message = ""
 	s.maj.versions = serveur.Versions{}
+	s.comptes = nil
 
 	r, err := reglages.Charger(s.config, s.exe)
 	if err != nil {
@@ -207,18 +211,26 @@ func (s *Service) Rafraichir() Etat {
 		s.message = "Le programme ne sait pas trouver le dossier du jeu."
 		return s.etatLocked()
 	}
-	ap, err := envoi.Preparer(c, envoi.Options{DossierJeu: s.dossier, DossierEtat: s.config})
+	ap, err := envoi.Preparer(c, envoi.Options{DossierJeu: s.dossier, DossierEtat: s.config, CompteChoisi: s.prefs.Compte})
 	s.apercu = ap
 	s.etapes = ap.Etapes
 	s.lignes = ap.Lignes
 	if err != nil {
 		s.erreur = true
-		if s.etapes[envoi.EtapeLecture] == envoi.EtatEchec {
+		var requis *jeu.ChoixCompteRequis
+		var dossier *jeu.ErreurDossier
+		switch {
+		case s.etapes[envoi.EtapeLecture] == envoi.EtatEchec:
 			s.message = err.Error() // the server, not the game folder
-			return s.etatLocked()
+		case errors.As(err, &requis):
+			s.comptes = requis.Noms
+			s.message = err.Error() // the member picks the account folder in the window
+		case errors.As(err, &dossier):
+			s.message = "Ce programme n'a pas pu lire le dossier du jeu. Choisis-le à la main."
+			s.lignes[envoi.EtapeJeu] = err.Error()
+		default:
+			s.message = err.Error()
 		}
-		s.message = "Ce programme n'a pas pu lire le dossier du jeu. Choisis-le à la main."
-		s.lignes[envoi.EtapeJeu] = err.Error()
 		return s.etatLocked()
 	}
 	s.lu = true
@@ -240,6 +252,37 @@ func (s *Service) trouverDossier() string {
 		return ""
 	}
 	return trouve
+}
+
+// ChoisirCompte remembers the game account folder the member picked from the list, then reads again. Only a name
+// of the list shown to the member is accepted.
+func (s *Service) ChoisirCompte(nom string) Etat {
+	s.mu.Lock()
+	valide := false
+	for _, n := range s.comptes {
+		if n == nom {
+			valide = true
+		}
+	}
+	if !valide {
+		s.message = "Choisis un dossier de la liste."
+		s.erreur = true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	s.prefs.Compte = nom
+	err := ecrirePrefs(s.config, s.prefs)
+	s.mu.Unlock()
+	if err != nil {
+		s.mu.Lock()
+		s.message = "Impossible de mémoriser le compte choisi."
+		s.erreur = true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	return s.Rafraichir()
 }
 
 // ChoisirDossier remembers the folder the member picked (the one that holds WTF, or its parent) and reads again.
@@ -293,11 +336,11 @@ func (s *Service) Envoyer(boites serveur.Boites, coches map[string]bool, notifie
 	s.rapport = nil
 	s.etapes = map[string]string{}
 	s.lignes = map[string]string{}
-	dossier, config, acces := s.dossier, s.config, s.acces
+	dossier, config, acces, compte := s.dossier, s.config, s.acces, s.prefs.Compte
 	s.mu.Unlock()
 
 	go func() {
-		rap, err := s.executer(boites, coches, dossier, config, acces, notifier)
+		rap, err := s.executer(boites, coches, dossier, config, acces, compte, notifier)
 		s.mu.Lock()
 		s.occupe = false
 		s.rapport = rap.Lignes
@@ -316,7 +359,7 @@ func (s *Service) Envoyer(boites serveur.Boites, coches map[string]bool, notifie
 }
 
 // executer runs envoi.Envoyer with the progress sent to the window.
-func (s *Service) executer(boites serveur.Boites, coches map[string]bool, dossier, config, acces string,
+func (s *Service) executer(boites serveur.Boites, coches map[string]bool, dossier, config, acces, compte string,
 	notifier func()) (envoi.Rapport, error) {
 	r, err := reglages.Charger(config, s.exe)
 	if err != nil {
@@ -335,7 +378,8 @@ func (s *Service) executer(boites serveur.Boites, coches map[string]bool, dossie
 		s.mu.Unlock()
 		notifier()
 	}
-	opts := envoi.Options{DossierJeu: dossier, DossierEtat: config, BoitesVoulues: &boites, ChoixVoulus: coches}
+	opts := envoi.Options{DossierJeu: dossier, DossierEtat: config, BoitesVoulues: &boites, ChoixVoulus: coches,
+		CompteChoisi: compte}
 	rap, err := envoi.Envoyer(c, opts, prog)
 	if err != nil && acces != "" {
 		// The report must never hold the token.
@@ -362,12 +406,14 @@ func (s *Service) etatLocked() Etat {
 		Rechargement:  s.rechargement,
 		DernierEnvoi:  s.dernier,
 		Message:       s.t(s.message),
+		Comptes:       s.comptes,
+		CompteChoisi:  s.prefs.Compte,
 	}
 	if s.lu {
 		e.Boites = s.apercu.Boites
 		for _, p := range s.apercu.Personnages {
 			e.Personnages = append(e.Personnages, PersonneVue{
-				Cle: p.Cle, Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche, DansCompte: p.DansCompte,
+				Cle: p.Cle, Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche,
 			})
 		}
 	}

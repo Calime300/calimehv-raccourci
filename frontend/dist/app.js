@@ -9,7 +9,7 @@
       langue: "Langue", jeu: "Dossier du jeu", dossier: "Dossier :", pasTrouve: "pas encore trouvé",
       choisir: "Choisir le dossier", dernier: "Dernier envoi réussi :", jamais: "jamais",
       etapes: "Étapes", cases: "Ce qui est envoyé au serveur", personnages: "Personnages à envoyer",
-      horsCompte: "pas sur ton compte Battle.net", envoyer: "Envoyer", rapport: "Copier le rapport", reessayer: "Réessayer",
+      compteChoix: "Plusieurs dossiers de compte dans le jeu : clique sur le tien.", envoyer: "Envoyer", rapport: "Copier le rapport", reessayer: "Réessayer",
       rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
       rechargement: "Choix.lua a été écrit. Dans le jeu, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
       attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec",
@@ -39,7 +39,7 @@
       langue: "Language", jeu: "Game folder", dossier: "Folder:", pasTrouve: "not found yet",
       choisir: "Choose the folder", dernier: "Last successful send:", jamais: "never",
       etapes: "Steps", cases: "What is sent to the server", personnages: "Characters to send",
-      horsCompte: "not on your Battle.net account", envoyer: "Send", rapport: "Copy the report", reessayer: "Try again",
+      compteChoix: "Several account folders in the game: click yours.", envoyer: "Send", rapport: "Copy the report", reessayer: "Try again",
       rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
       rechargement: "Choix.lua was written. In the game, type /reload (or log out) so the addon reads it.",
       attente: "waiting", en_cours: "running", fait: "done", echec: "failed",
@@ -66,7 +66,7 @@
       majInconnue: "unknown version"
     }
   };
-  var BOITES = ["stock", "ventes", "or", "metiers", "scans"];
+  var BOITES = ["or", "stock", "ventes", "metiers", "scans"];
 
   var langue = "fr";
   var etat = null;
@@ -95,6 +95,7 @@
     el("t-etapes").textContent = t("etapes");
     el("t-cases").textContent = t("cases");
     el("t-personnages").textContent = t("personnages");
+    el("t-comptes").textContent = t("compteChoix");
     el("btn-envoyer").textContent = t("envoyer");
     el("btn-rapport").textContent = t("rapport");
     el("btn-reessayer").textContent = t("reessayer");
@@ -247,8 +248,7 @@
       var label = document.createElement("label");
       var cb = document.createElement("input");
       cb.type = "checkbox";
-      cb.checked = p.dansCompte && !!forme.coches[p.cle];
-      cb.disabled = !p.dansCompte;
+      cb.checked = !!forme.coches[p.cle];
       cb.addEventListener("change", function () {
         forme.coches[p.cle] = cb.checked;
       });
@@ -256,12 +256,26 @@
       var nom = p.royaume ? p.nom + " - " + p.royaume : p.nom;
       label.appendChild(document.createTextNode(" " + nom));
       li.appendChild(label);
-      if (!p.dansCompte) {
-        var note = document.createElement("small");
-        note.textContent = t("horsCompte");
-        li.appendChild(note);
-      }
       perso.appendChild(li);
+    });
+
+    // The account folders to pick from, when the member has to choose one (several folders, no rule picks one).
+    var comptes = el("comptes");
+    var liste = el("liste-comptes");
+    liste.textContent = "";
+    comptes.hidden = !(e.comptes && e.comptes.length);
+    (e.comptes || []).forEach(function (nom) {
+      var li = document.createElement("li");
+      var bouton = document.createElement("button");
+      bouton.type = "button";
+      bouton.textContent = nom;
+      bouton.addEventListener("click", function () {
+        api().ChoisirCompte(nom).then(function (r) {
+          afficher(r, true);
+        });
+      });
+      li.appendChild(bouton);
+      liste.appendChild(li);
     });
   }
 

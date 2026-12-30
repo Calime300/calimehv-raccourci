@@ -183,7 +183,6 @@ func TestExecuterEnvoieLesSeulesPartiesChangees(t *testing.T) {
 		reglages: serveur.Reglages{
 			Format: 1,
 			Boites: serveur.Boites{Stock: true, Or: true},
-			Compte: []serveur.Compte{{Nom: "Alina Exemple"}, {Nom: "Bruno Test"}},
 		},
 		fichiers: map[string][]byte{},
 	}
@@ -217,12 +216,12 @@ func TestExecuterEnvoieLesSeulesPartiesChangees(t *testing.T) {
 		t.Errorf("un fichier de WTF a changé")
 	}
 
-	// 2. Nothing changed: only the settings are read.
+	// 2. Nothing changed: the settings are read and the whole list of choices is sent again (every send); no file.
 	f.requetes = nil
 	if _, err := Executer(c, options); err != nil {
 		t.Fatalf("second envoi : %v", err)
 	}
-	if got := strings.Join(f.requetes, "|"); got != "GET /api/envoi/reglages" {
+	if got := strings.Join(f.requetes, "|"); got != "GET /api/envoi/reglages|PUT /api/envoi/reglages" {
 		t.Errorf("sans changement, requêtes = %s", got)
 	}
 
@@ -274,7 +273,6 @@ func TestExecuterSansChoixEtApresEffacement(t *testing.T) {
 		reglages: serveur.Reglages{
 			Format: 1,
 			Boites: serveur.Boites{Stock: true},
-			Compte: []serveur.Compte{{Nom: "Alina Exemple"}},
 		},
 		fichiers: map[string][]byte{},
 	}
@@ -304,7 +302,6 @@ func TestExecuterDecocheAvecRoyaumeDuCompte(t *testing.T) {
 		reglages: serveur.Reglages{
 			Format:      1,
 			Boites:      serveur.Boites{Stock: true},
-			Compte:      []serveur.Compte{{Royaume: "royaume-test", Nom: "Alina Exemple"}, {Royaume: "royaume-test", Nom: "Bruno Test"}},
 			Personnages: []serveur.Personnage{{Royaume: "royaume-test", Nom: "Bruno Test", Coche: false, Date: 1767000900}},
 		},
 		fichiers: map[string][]byte{},
@@ -364,7 +361,6 @@ func TestPreparerNeEcritRien(t *testing.T) {
 		reglages: serveur.Reglages{
 			Format: 1,
 			Boites: serveur.Boites{Stock: true, Or: true},
-			Compte: []serveur.Compte{{Nom: "Alina Exemple"}, {Nom: "Bruno Test"}},
 		},
 		fichiers: map[string][]byte{},
 	}

@@ -79,9 +79,9 @@ func faireServeur(t *testing.T, reponses *[]string) *httptest.Server {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/envoi/reglages",
 			r.Method == http.MethodPut && r.URL.Path == "/api/envoi/reglages":
 			json.NewEncoder(w).Encode(serveur.Reglages{
-				Format: 1,
-				Boites: serveur.Boites{Or: true},
-				Compte: []serveur.Compte{{Nom: "Alina Exemple"}},
+				Format:  1,
+				Boites:  serveur.Boites{Or: true},
+				NomBnet: "Alina",
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/livraison/versions":
 			w.Write([]byte(`{"programme":{}}`))

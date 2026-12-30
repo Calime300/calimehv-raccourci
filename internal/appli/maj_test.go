@@ -36,7 +36,7 @@ func faireServeurMaj(t *testing.T, versions string, programme, addon []byte, dem
 		*demandes = append(*demandes, r.URL.Path)
 		switch r.URL.Path {
 		case "/api/envoi/reglages":
-			_ = json.NewEncoder(w).Encode(serveur.Reglages{Format: 1, Compte: []serveur.Compte{{Nom: "Alina Exemple"}}})
+			_ = json.NewEncoder(w).Encode(serveur.Reglages{Format: 1, NomBnet: "Alina"})
 		case "/api/livraison/versions":
 			_, _ = w.Write([]byte(versions))
 		case "/api/livraison/programme":

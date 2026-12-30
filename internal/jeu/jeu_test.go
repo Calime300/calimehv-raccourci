@@ -1,6 +1,7 @@
 package jeu
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,33 +33,59 @@ func TestChercherDossier(t *testing.T) {
 	}
 }
 
-func TestChoisirCompte(t *testing.T) {
-	jeuDir := t.TempDir()
-	racine := filepath.Join(jeuDir, "WTF", "Account")
-	// First account: Alina in its first level.
-	dossiers(t, racine, filepath.Join("COMPTE-A", "Alina-Exemple"))
-	// Second account: Bruno in a realm folder.
-	dossiers(t, racine, filepath.Join("COMPTE-B", "Royaume-Test", "Bruno Test"))
-	dossiers(t, racine, "SavedVariables")
+// jeuAvec makes a game folder whose WTF\Account holds the given account folders (invented names).
+func jeuAvec(t *testing.T, comptes ...string) string {
+	t.Helper()
+	jeu := t.TempDir()
+	dossiers(t, filepath.Join(jeu, "WTF", "Account"), comptes...)
+	return jeu
+}
 
-	personnages := []Personnage{{Nom: "Alina Exemple"}, {Nom: "Bruno Test"}}
-	// Both accounts hold one character: the one with the newest CalimeHV.lua wins.
-	dossiers(t, racine, filepath.Join("COMPTE-B", "SavedVariables"))
-	if err := os.WriteFile(filepath.Join(racine, "COMPTE-B", "SavedVariables", "CalimeHV.lua"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	nom, dossier, err := ChoisirCompte(jeuDir, personnages)
+func TestChoisirCompteUnSeulDossier(t *testing.T) {
+	jeu := jeuAvec(t, "COMPTE-A", "SavedVariables")
+	nom, dossier, err := ChoisirCompte(jeu, "Autre", "")
 	if err != nil {
 		t.Fatalf("ChoisirCompte : %v", err)
 	}
-	if nom != "COMPTE-B" || dossier != filepath.Join(racine, "COMPTE-B") {
-		t.Errorf("compte = %q ; attendu COMPTE-B", nom)
+	if nom != "COMPTE-A" || dossier != filepath.Join(jeu, "WTF", "Account", "COMPTE-A") {
+		t.Errorf("compte = %q ; attendu COMPTE-A", nom)
 	}
+}
 
-	if _, _, err := ChoisirCompte(jeuDir, []Personnage{{Nom: "Inconnu Absent"}}); err == nil {
-		t.Errorf("erreur attendue : aucun compte ne contient ce personnage")
+func TestChoisirCompteLaPreferenceGagne(t *testing.T) {
+	jeu := jeuAvec(t, "COMPTE-A", "COMPTE-B")
+	nom, _, err := ChoisirCompte(jeu, "COMPTE-A", "COMPTE-B")
+	if err != nil || nom != "COMPTE-B" {
+		t.Errorf("compte = %q, %v ; attendu COMPTE-B (choisi avant)", nom, err)
 	}
-	if _, _, err := ChoisirCompte(jeuDir, nil); err == nil {
-		t.Errorf("erreur attendue : liste de personnages vide")
+}
+
+func TestChoisirCompteParLeNomBattleNet(t *testing.T) {
+	jeu := jeuAvec(t, "COMPTE-A", "Essai")
+	nom, _, err := ChoisirCompte(jeu, "essai", "")
+	if err != nil || nom != "Essai" {
+		t.Errorf("compte = %q, %v ; attendu Essai (sans tenir compte de la casse)", nom, err)
+	}
+}
+
+func TestChoisirCompteDemandeAuMembre(t *testing.T) {
+	jeu := jeuAvec(t, "COMPTE-A", "COMPTE-B")
+	_, _, err := ChoisirCompte(jeu, "Autre", "")
+	var requis *ChoixCompteRequis
+	if !errors.As(err, &requis) {
+		t.Fatalf("erreur = %v ; attendu ChoixCompteRequis", err)
+	}
+	if len(requis.Noms) != 2 {
+		t.Errorf("noms proposés = %v ; attendu les deux dossiers", requis.Noms)
+	}
+}
+
+func TestChoisirCompteErreursDeDossier(t *testing.T) {
+	var dossier *ErreurDossier
+	if _, _, err := ChoisirCompte(t.TempDir(), "Essai", ""); !errors.As(err, &dossier) {
+		t.Errorf("WTF\\Account absent : erreur = %v ; attendu ErreurDossier", err)
+	}
+	if _, _, err := ChoisirCompte(jeuAvec(t, "SavedVariables"), "Essai", ""); !errors.As(err, &dossier) {
+		t.Errorf("aucun dossier de compte : erreur = %v ; attendu ErreurDossier", err)
 	}
 }

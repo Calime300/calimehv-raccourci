@@ -7,14 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
-
-// Personnage is a character of the member's account, as the server gives it.
-type Personnage struct {
-	Royaume string
-	Nom     string
-}
 
 // CheminsParDefaut returns the usual folders where the game is installed.
 func CheminsParDefaut() []string {
@@ -81,86 +74,64 @@ func dossiersEnfants(dossier string) []string {
 	return noms
 }
 
-// ChoisirCompte finds the account folder (WTF/Account/<account>) that holds the most of the given characters.
-// It returns the account name and its folder. If two accounts hold the same number, the one whose
-// CalimeHV.lua is the newest wins.
-func ChoisirCompte(dossierJeu string, personnages []Personnage) (string, string, error) {
-	if len(personnages) == 0 {
-		return "", "", errors.New("Le serveur ne connaît aucun personnage de ce membre : " +
-			"reconnecte-toi sur le site, puis relance le programme.")
-	}
+// ErreurDossier is a problem with the game folder itself (WTF or WTF\Account missing or unreadable).
+// Only this one is reported as "the program could not read the game folder".
+type ErreurDossier struct{ Message string }
+
+func (e *ErreurDossier) Error() string { return e.Message }
+
+// ChoixCompteRequis is returned when several account folders exist and none of the rules picks one: the member
+// must choose one in the window. Noms lists the folder names (never their content).
+type ChoixCompteRequis struct{ Noms []string }
+
+func (e *ChoixCompteRequis) Error() string {
+	return "Plusieurs dossiers de compte : choisis le tien dans la liste."
+}
+
+// ChoisirCompte picks the account folder (WTF/Account/<name>, SavedVariables aside). Rules, in order:
+//  1. only one folder: it is used;
+//  2. the one the member chose before (prefere, from the preferences);
+//  3. the one whose name is the BattleTag without its #1234 part (nomBnet), without case;
+//  4. otherwise *ChoixCompteRequis lists the names, and the member picks one.
+//
+// Only the names of the folders are read here: no file of an account is opened before it is chosen.
+func ChoisirCompte(dossierJeu, nomBnet, prefere string) (string, string, error) {
 	racine := filepath.Join(dossierJeu, "WTF", "Account")
 	if info, err := os.Stat(racine); err != nil || !info.IsDir() {
-		return "", "", errors.New("Dossier WTF\\Account introuvable dans le dossier du jeu.")
+		return "", "", &ErreurDossier{"Dossier WTF\\Account introuvable dans le dossier du jeu."}
 	}
-
-	meilleur := 0
-	var egalite []string
+	var comptes []string
 	for _, nom := range dossiersEnfants(racine) {
-		if strings.EqualFold(nom, "SavedVariables") {
-			continue
-		}
-		n := nombrePersonnages(filepath.Join(racine, nom), personnages)
-		switch {
-		case n > meilleur:
-			meilleur = n
-			egalite = []string{nom}
-		case n == meilleur && n > 0:
-			egalite = append(egalite, nom)
+		if !strings.EqualFold(nom, "SavedVariables") {
+			comptes = append(comptes, nom)
 		}
 	}
-	if meilleur == 0 {
-		return "", "", errors.New("Aucun compte de jeu ne contient les personnages de ce membre.")
+	if len(comptes) == 0 {
+		return "", "", &ErreurDossier{"Aucun dossier de compte dans WTF\\Account."}
 	}
-
-	choisi := egalite[0]
-	if len(egalite) > 1 {
-		var plusRecent time.Time
-		for _, nom := range egalite {
-			info, err := os.Stat(filepath.Join(racine, nom, "SavedVariables", "CalimeHV.lua"))
-			if err == nil && info.ModTime().After(plusRecent) {
-				plusRecent = info.ModTime()
-				choisi = nom
+	if len(comptes) == 1 {
+		return comptes[0], filepath.Join(racine, comptes[0]), nil
+	}
+	if prefere != "" {
+		for _, nom := range comptes {
+			if nom == prefere {
+				return nom, filepath.Join(racine, nom), nil
 			}
 		}
 	}
-	return choisi, filepath.Join(racine, choisi), nil
+	if nomBnet != "" {
+		for _, nom := range comptes {
+			if strings.EqualFold(nom, nomBnet) {
+				return nom, filepath.Join(racine, nom), nil
+			}
+		}
+	}
+	return "", "", &ChoixCompteRequis{Noms: comptes}
 }
 
-// nombrePersonnages counts the characters that have a folder in the account folder.
-func nombrePersonnages(dossierCompte string, personnages []Personnage) int {
-	n := 0
-	for _, p := range personnages {
-		if trouvePersonnage(dossierCompte, p) {
-			n++
-		}
-	}
-	return n
-}
-
-// trouvePersonnage looks for the character's folder one or two levels inside the account folder.
-// The folder may be named "Name" or "First-Last" (a space in the name becomes a dash).
-func trouvePersonnage(dossierCompte string, p Personnage) bool {
-	noms := []string{p.Nom, strings.ReplaceAll(p.Nom, " ", "-")}
-	correspond := func(nom string) bool {
-		for _, n := range noms {
-			if n != "" && strings.EqualFold(nom, n) {
-				return true
-			}
-		}
-		return false
-	}
-	for _, niveau1 := range dossiersEnfants(dossierCompte) {
-		if correspond(niveau1) {
-			return true
-		}
-		for _, niveau2 := range dossiersEnfants(filepath.Join(dossierCompte, niveau1)) {
-			if correspond(niveau2) {
-				return true
-			}
-		}
-	}
-	return false
+// DossierCompte is the folder of one account name inside WTF\Account.
+func DossierCompte(dossierJeu, nom string) string {
+	return filepath.Join(dossierJeu, "WTF", "Account", nom)
 }
 
 // DossierAddon is the only folder of the game that the program writes into: the addon's own folder.

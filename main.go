@@ -65,6 +65,11 @@ func (a *App) ChoisirDossier() appli.Etat {
 	return a.svc.ChoisirDossier(dossier)
 }
 
+// ChoisirCompte remembers the game account folder the member picked from the list shown in the window.
+func (a *App) ChoisirCompte(nom string) appli.Etat {
+	return a.svc.ChoisirCompte(nom)
+}
+
 // DefinirLangue changes the language of the window and remembers it.
 func (a *App) DefinirLangue(langue string) appli.Etat {
 	e, err := a.svc.DefinirLangue(langue)

@@ -45,19 +45,13 @@ type Personnage struct {
 	Date    int64  `json:"date"`
 }
 
-// Compte is one character of the member's Battle.net account, as the server knows it.
-type Compte struct {
-	Royaume string `json:"royaume"`
-	Nom     string `json:"nom"`
-}
-
 // Reglages is the answer of GET /api/envoi/reglages.
 type Reglages struct {
 	Format      int          `json:"format"`
 	Boites      Boites       `json:"boites"`
 	Personnages []Personnage `json:"personnages"`
-	Compte      []Compte     `json:"compte"`
-	Efface      int64        `json:"efface"` // last erasure on the server, 0 if never
+	NomBnet     string       `json:"nom_battlenet"` // the BattleTag without its #1234 part
+	Efface      int64        `json:"efface"`        // last erasure on the server, 0 if never
 }
 
 // Bilan is the answer of a file upload.

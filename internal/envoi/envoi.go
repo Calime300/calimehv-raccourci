@@ -63,6 +63,8 @@ type Options struct {
 	DossierJeu  string // game folder (the one that holds WTF)
 	DossierEtat string // folder that keeps etat.json (the program's config folder)
 	Force       bool   // send even when nothing changed
+	// CompteChoisi is the game account folder the member chose before (kept in the preferences); "" when none.
+	CompteChoisi string
 
 	// BoitesVoulues are the boxes chosen in the window; nil means "unchanged". Sent only on Envoyer.
 	BoitesVoulues *serveur.Boites
@@ -93,12 +95,11 @@ func (r *Rapport) ajouter(ligne string) {
 
 // PersonnageVu is one character of the merged choices, as the window lists it.
 type PersonnageVu struct {
-	Cle        string
-	Royaume    string
-	Nom        string
-	Coche      bool
-	Date       int64
-	DansCompte bool // the character belongs to the member's Battle.net account
+	Cle     string
+	Royaume string
+	Nom     string
+	Coche   bool
+	Date    int64
 }
 
 // Apercu is what a send would do, read without writing anything.
@@ -279,11 +280,9 @@ func charger(c *serveur.Client, opts Options, say func(etape, etat, ligne string
 	oublier(etat, rep.Efface)
 
 	say(EtapeJeu, EtatEnCours, "")
-	comptes := make([]jeu.Personnage, 0, len(rep.Compte))
-	for _, p := range rep.Compte {
-		comptes = append(comptes, jeu.Personnage{Royaume: p.Royaume, Nom: p.Nom})
-	}
-	nomCompte, dossierCompte, err := jeu.ChoisirCompte(opts.DossierJeu, comptes)
+	// The account folder: the one chosen before, else the one named like the BattleTag (see jeu.ChoisirCompte).
+	// Nothing of a folder is read before it is chosen.
+	nomCompte, dossierCompte, err := jeu.ChoisirCompte(opts.DossierJeu, rep.NomBnet, opts.CompteChoisi)
 	if err != nil {
 		say(EtapeJeu, EtatEchec, err.Error())
 		return nil, err
@@ -335,14 +334,21 @@ func (ctx *contexte) majReponse(r serveur.Reglages) {
 	oublier(ctx.etat, r.Efface)
 }
 
-// choixAEnvoyer lists the choices the server lacks, for the account's characters only: the name of a
-// character of another account never leaves the PC.
+// choixAEnvoyer lists every character of the chosen account with its checkbox and date, checked or not: each
+// send gives the server the whole list (the server keeps the newest choice of each one).
 func (ctx *contexte) choixAEnvoyer() []serveur.Personnage {
+	cles := make([]string, 0, len(ctx.fusion))
+	for cle := range ctx.fusion {
+		cles = append(cles, cle)
+	}
+	sort.Strings(cles)
 	var liste []serveur.Personnage
-	for _, p := range choix.AEnvoyer(ctx.fusion, ctx.serveurChoix()) {
-		if duCompte(ctx.rep.Compte, p.Royaume, p.Nom) {
-			liste = append(liste, p)
+	for _, cle := range cles {
+		f := ctx.fusion[cle]
+		if f.Nom == "" {
+			continue
 		}
+		liste = append(liste, serveur.Personnage{Royaume: f.Royaume, Nom: f.Nom, Coche: f.Coche, Date: f.Date})
 	}
 	return liste
 }
@@ -351,7 +357,7 @@ func (ctx *contexte) choixAEnvoyer() []serveur.Personnage {
 func (ctx *contexte) fichierAddon() ([]byte, error) {
 	coches := map[string]bool{}
 	for cle, choisi := range ctx.fusion {
-		if choisi.Coche && duCompte(ctx.rep.Compte, choisi.Royaume, choisi.Nom) {
+		if choisi.Coche {
 			coches[cle] = true
 		}
 	}
@@ -378,15 +384,10 @@ func (ctx *contexte) apercu(ap *Apercu) {
 		f := ctx.fusion[cle]
 		ap.Personnages = append(ap.Personnages, PersonnageVu{
 			Cle: cle, Royaume: f.Royaume, Nom: f.Nom, Coche: f.Coche, Date: f.Date,
-			DansCompte: duCompte(ctx.rep.Compte, f.Royaume, f.Nom),
 		})
 	}
 
-	if n := len(ctx.choixAEnvoyer()); n > 0 {
-		ap.Lignes[EtapePersonnages] = fmt.Sprintf("Choix : %d à envoyer au serveur.", n)
-	} else {
-		ap.Lignes[EtapePersonnages] = "Choix : rien de nouveau pour le serveur."
-	}
+	ap.Lignes[EtapePersonnages] = fmt.Sprintf("Choix : %d à envoyer au serveur à chaque envoi.", len(ctx.choixAEnvoyer()))
 
 	if texte, err := ctx.fichierAddon(); err != nil {
 		ap.Lignes[EtapeAddon] = "CalimeHV : impossible à préparer. " + err.Error()
@@ -525,16 +526,6 @@ func choixServeur(db *lua.Table, personnages []serveur.Personnage) map[string]ch
 func memePersonnage(royaumeA, nomA, royaumeB, nomB string) bool {
 	return strings.EqualFold(nomA, nomB) &&
 		(royaumeA == "" || royaumeB == "" || strings.EqualFold(royaumeA, royaumeB))
-}
-
-// duCompte tells whether the character belongs to the member's Battle.net account.
-func duCompte(compte []serveur.Compte, royaume, nom string) bool {
-	for _, c := range compte {
-		if memePersonnage(royaume, nom, c.Royaume, c.Nom) {
-			return true
-		}
-	}
-	return false
 }
 
 // ecrireChoix writes Choix.lua in the addon's folder, only when its content changes.
