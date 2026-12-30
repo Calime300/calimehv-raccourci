@@ -32,6 +32,9 @@ Ensuite, un simple envoi suffit :
 python envoyer.py
 ```
 
+Sous Windows, un double-clic sur `envoyer.cmd` fait la même chose : un seul envoi, puis la fenêtre attend
+une touche avant de se fermer.
+
 Options :
 
 - `--compte NOM` : choisir le compte si le jeu en a plusieurs (sinon le fichier le plus récemment modifié est pris).

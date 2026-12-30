@@ -42,6 +42,14 @@ class GestionnaireFaux(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if srv.tronquer:
+            # Announce 1000 bytes, send 6, then close: the client gets IncompleteRead.
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b'{"ok"')
+            return
         charge = json.dumps(srv.reponse).encode("utf-8")
         self.send_response(srv.code)
         self.send_header("Content-Type", "application/json")
@@ -62,6 +70,7 @@ class FauxServeur(http.server.ThreadingHTTPServer):
         self.code = 200
         self.reponse = {"ok": True, "changed": True, "summary": {"lignes": 3}}
         self.redirection = None
+        self.tronquer = False
 
     @property
     def adresse(self):
@@ -267,6 +276,13 @@ class TestEnvoyer(unittest.TestCase):
         self.lancer([])
         self.lancer(["--force"])
         self.assertEqual(photo(self.racine_jeu), avant)
+
+    # -------------------------------------------------- réponse coupée
+
+    def test_reponse_coupee_devient_une_erreur(self):
+        self.serveur.tronquer = True
+        with self.assertRaises(envoyer.ErreurEnvoi):
+            envoyer.envoyer_un_fichier(self.serveur.adresse, TOKEN, "addon", b"x", 1)
 
 
 if __name__ == "__main__":

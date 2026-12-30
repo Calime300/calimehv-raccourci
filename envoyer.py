@@ -16,6 +16,7 @@ Files kept next to this script (all git-ignored):
 import argparse
 import gzip
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -159,12 +160,12 @@ def envoyer_un_fichier(serveur, jeton, genre, corps_gz, mtime):
     except urllib.error.HTTPError as e:
         try:
             corps = e.read()
-        except OSError:
+        except (OSError, http.client.HTTPException):
             corps = b""
         raise ErreurEnvoi(message_http(e.code, corps)) from None
     except urllib.error.URLError:
         raise ErreurEnvoi("Serveur injoignable. Vérifiez l'adresse et que le serveur tourne.") from None
-    except OSError:
+    except (OSError, http.client.HTTPException):
         raise ErreurEnvoi("Délai dépassé ou connexion coupée pendant l'envoi.") from None
 
     try:
