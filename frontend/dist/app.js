@@ -21,7 +21,19 @@
       metiers: "Métiers (métiers et recettes)",
       metiersDesc: "Décoché : les métiers déjà envoyés sont effacés.",
       scans: "Scans (fichier Auctionator)",
-      scansDesc: "Décoché : les prix déjà partagés restent ; rien de nouveau n'est envoyé."
+      scansDesc: "Décoché : les prix déjà partagés restent ; rien de nouveau n'est envoyé.",
+      majTitre: "Mises à jour", majVersion: "Version de ce programme :",
+      majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
+      majProgAucun: "Aucun programme publié pour ce système pour l'instant.",
+      majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.",
+      majAddonNouv: "Addon CalimeHV : mise à jour disponible.",
+      majAddonInstaller: "Installer l'addon", majAddonMettre: "Mettre à jour l'addon",
+      majAddonAJour: "Addon CalimeHV : à jour.", majAddonAucun: "Aucun addon publié pour l'instant.",
+      majAuctionator: "Auctionator n'est pas installé dans le jeu.",
+      majAuctionatorBtn: "Ouvrir la page d'Auctionator",
+      majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
+      majNonLu: "Les mises à jour n'ont pas pu être lues : vérifie la connexion au serveur.",
+      majInconnue: "version inconnue"
     },
     en: {
       langue: "Language", jeu: "Game folder", dossier: "Folder:", pasTrouve: "not found yet",
@@ -39,7 +51,19 @@
       metiers: "Professions (professions and recipes)",
       metiersDesc: "Unchecked: the professions already sent are erased.",
       scans: "Scans (Auctionator file)",
-      scansDesc: "Unchecked: prices already shared stay; nothing new is sent."
+      scansDesc: "Unchecked: prices already shared stay; nothing new is sent.",
+      majTitre: "Updates", majVersion: "Version of this program:",
+      majProgNouv: "Newer program version:", majProgBtn: "Update the program",
+      majProgAucun: "No program published for this system yet.",
+      majAddonAbsent: "CalimeHV (addon): not installed in the game.",
+      majAddonNouv: "CalimeHV addon: an update is available.",
+      majAddonInstaller: "Install the addon", majAddonMettre: "Update the addon",
+      majAddonAJour: "CalimeHV addon: up to date.", majAddonAucun: "No addon published yet.",
+      majAuctionator: "Auctionator is not installed in the game.",
+      majAuctionatorBtn: "Open the Auctionator page",
+      majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
+      majNonLu: "The updates could not be read: check the connection to the server.",
+      majInconnue: "unknown version"
     }
   };
   var BOITES = ["stock", "ventes", "or", "metiers", "scans"];
@@ -121,6 +145,76 @@
     el("btn-rapport").hidden = !e.erreur;
     el("btn-reessayer").hidden = e.lu || e.occupe;
     el("formulaire").hidden = !e.lu; // unread boxes must not look unchecked
+    dessinerMaj(e.miseAJour || {}, e.occupe);
+  }
+
+  // Draws the update part: the program and the addon are offered, never installed without a click.
+  function dessinerMaj(m, occupe) {
+    el("t-maj").textContent = t("majTitre");
+    el("maj-version").textContent = t("majVersion") + " " + (m.versionProgramme || "");
+
+    var liste = el("maj-liste");
+    liste.textContent = "";
+    function ligne(texte, libelle, action) {
+      var li = document.createElement("li");
+      li.appendChild(document.createTextNode(texte));
+      if (libelle) {
+        var bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.textContent = libelle;
+        bouton.disabled = occupe || !!m.occupe;
+        bouton.addEventListener("click", action);
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(bouton);
+      }
+      liste.appendChild(li);
+    }
+
+    if (!m.lu) {
+      ligne(t("majNonLu"), "", null);
+    } else {
+      if (m.programmeNouvelle) {
+        ligne(t("majProgNouv") + " " + m.programmeNouvelle, t("majProgBtn"), function () {
+          api().MettreAJourProgramme().then(function (e) {
+            afficher(e, false);
+          });
+        });
+      } else if (!m.programmePubliee) {
+        ligne(t("majProgAucun"), "", null);
+      }
+
+      if (!m.addonPublie) {
+        ligne(t("majAddonAucun"), "", null);
+      } else if (m.addonNouvelle) {
+        if (m.addonPresent) {
+          ligne(t("majAddonNouv") + " " + m.addonNouvelle + " (" + (m.addonVersion || t("majInconnue")) + ")",
+            t("majAddonMettre"), installerAddon);
+        } else {
+          ligne(t("majAddonAbsent"), t("majAddonInstaller"), installerAddon);
+        }
+      } else {
+        ligne(t("majAddonAJour"), "", null);
+      }
+
+      if (m.auctionatorAbsent) {
+        ligne(t("majAuctionator"), t("majAuctionatorBtn"), function () {
+          api().OuvrirAuctionator();
+        });
+      }
+    }
+
+    var message = el("maj-message");
+    message.textContent = m.message || "";
+    message.hidden = !m.message;
+    message.className = m.erreur ? "message erreur" : "message";
+    el("maj-rechargement").textContent = t("majRechargement");
+    el("maj-rechargement").hidden = !m.recharger;
+  }
+
+  function installerAddon() {
+    api().InstallerAddon().then(function (e) {
+      afficher(e, false);
+    });
   }
 
   // Draws the boxes and characters from what the member has ticked.

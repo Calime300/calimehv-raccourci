@@ -83,6 +83,8 @@ func faireServeur(t *testing.T, reponses *[]string) *httptest.Server {
 				Boites: serveur.Boites{Or: true},
 				Compte: []serveur.Compte{{Nom: "Alina Exemple"}},
 			})
+		case r.Method == http.MethodGet && r.URL.Path == "/api/livraison/versions":
+			w.Write([]byte(`{"programme":{}}`))
 		case r.Method == http.MethodPost:
 			w.Write([]byte(`{"ok":true,"changed":true,"summary":{}}`))
 		default:
@@ -110,7 +112,7 @@ func TestRafraichirNeEcritRienEtNeCacheRien(t *testing.T) {
 	if apres := contenuDossier(t, jeu); apres != avant {
 		t.Errorf("le dossier du jeu a changé au lancement")
 	}
-	if strings.Join(reponses, "|") != "GET /api/envoi/reglages" {
+	if strings.Join(reponses, "|") != "GET /api/livraison/versions|GET /api/envoi/reglages" {
 		t.Errorf("requêtes au lancement = %v", reponses)
 	}
 	if texte, _ := json.Marshal(e); strings.Contains(string(texte), jetonTest) {

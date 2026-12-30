@@ -24,6 +24,10 @@ import (
 //go:embed frontend/dist
 var frontendFiles embed.FS
 
+// Version is the program's version. build.sh and build-mac.sh set it at build time with
+// -ldflags "-X main.Version=...". A program built without it says "dev".
+var Version = "dev"
+
 // App is the object the page calls. Each method is a thin call to internal/appli.
 type App struct {
 	ctx context.Context
@@ -77,6 +81,27 @@ func (a *App) Envoyer(boites serveur.Boites, coches map[string]bool) appli.Etat 
 	return e
 }
 
+// MettreAJourProgramme replaces this program by the published one. Called after the member's click.
+func (a *App) MettreAJourProgramme() appli.Etat {
+	return a.svc.MettreAJourProgramme()
+}
+
+// InstallerAddon installs or updates the CalimeHV addon. Called after the member's click.
+func (a *App) InstallerAddon() appli.Etat {
+	return a.svc.InstallerAddon()
+}
+
+// OuvrirAuctionator opens the official Auctionator page in the browser, only when Auctionator is missing.
+// Nothing is downloaded. It returns false when there is no link to open.
+func (a *App) OuvrirAuctionator() bool {
+	lien := a.svc.LienAuctionator()
+	if lien == "" || a.ctx == nil {
+		return false
+	}
+	runtime.BrowserOpenURL(a.ctx, lien)
+	return true
+}
+
 // CopierRapport copies the report (never the token) to the clipboard.
 func (a *App) CopierRapport() bool {
 	err := runtime.ClipboardSetText(a.ctx, a.svc.Rapport())
@@ -98,6 +123,7 @@ func main() {
 	}
 
 	app := &App{svc: appli.Nouveau(exe, config, langueSysteme())}
+	app.svc.DefinirVersion(Version)
 	err = wails.Run(&options.App{
 		Title:     "CalimeHV",
 		Width:     900,

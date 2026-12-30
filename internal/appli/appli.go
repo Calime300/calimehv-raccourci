@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -18,12 +19,53 @@ import (
 	"calimehv-raccourci/internal/fichier"
 	"calimehv-raccourci/internal/i18n"
 	"calimehv-raccourci/internal/jeu"
+	"calimehv-raccourci/internal/miseajour"
 	"calimehv-raccourci/internal/reglages"
 	"calimehv-raccourci/internal/serveur"
 )
 
 // NomPreferences is the file, in the config folder, that keeps the language and the game folder.
 const NomPreferences = "preferences.json"
+
+// LienAuctionator is the official page of Auctionator. The program only opens it in the browser: it never
+// downloads or installs Auctionator.
+const LienAuctionator = "https://www.curseforge.com/wow/addons/auctionator"
+
+// systemeCourant is the name the server uses for this system's program.
+func systemeCourant() string {
+	if runtime.GOOS == "darwin" {
+		return "mac"
+	}
+	return "windows"
+}
+
+// MiseAJourVue is what the window shows about updates. Messages are translated; no token is in it.
+type MiseAJourVue struct {
+	VersionProgramme  string `json:"versionProgramme"`  // version of this program (set at build time)
+	ProgrammeNouvelle string `json:"programmeNouvelle"` // newer program offered ("" for none)
+	ProgrammePubliee  bool   `json:"programmePubliee"`  // a program is published for this system
+	AddonPresent      bool   `json:"addonPresent"`      // the CalimeHV folder exists in the game folder
+	AddonVersion      string `json:"addonVersion"`      // installed addon version ("" when unknown)
+	AddonNouvelle     string `json:"addonNouvelle"`     // addon version offered ("" for none)
+	AddonPublie       bool   `json:"addonPublie"`       // an addon is published
+	AuctionatorAbsent bool   `json:"auctionatorAbsent"` // Auctionator folder missing: show the link
+	Lu                bool   `json:"lu"`                // versions were read from the server
+	Occupe            bool   `json:"occupe"`            // an update is running
+	Message           string `json:"message"`           // one line for the member ("" for none)
+	Erreur            bool   `json:"erreur"`
+	Recharger         bool   `json:"recharger"` // the addon changed: /reload in the game
+}
+
+// majEtat is the update state kept between two calls of the window.
+type majEtat struct {
+	versions           serveur.Versions
+	lu                 bool
+	erreur             bool
+	message            string // French, translated on output
+	enCours            bool
+	recharger          bool
+	programmeInstallee string // version of the program installed by this window ("" for none)
+}
 
 // VariableConfig is the environment variable that replaces the config folder (for tests and the demo only).
 const VariableConfig = "CALIMEHV_CONFIG_DIR"
@@ -65,6 +107,7 @@ type Etat struct {
 	Boites        serveur.Boites `json:"boites"`
 	Personnages   []PersonneVue  `json:"personnages"`
 	Etapes        []EtapeVue     `json:"etapes"`
+	MiseAJour     MiseAJourVue   `json:"miseAJour"`
 }
 
 // Service keeps the state of the window between two calls.
@@ -72,6 +115,8 @@ type Service struct {
 	mu           sync.Mutex
 	exe          string
 	config       string
+	version      string // program version, set at build time
+	maj          majEtat
 	prefs        Prefs
 	lu           bool
 	apercu       envoi.Apercu
@@ -98,6 +143,8 @@ func DossierConfig() (string, error) {
 // Nouveau creates the service. exe is the program's own file (it holds the settings block), config its config folder.
 func Nouveau(exe, config, langueSysteme string) *Service {
 	s := &Service{exe: exe, config: config, etapes: map[string]string{}, lignes: map[string]string{}}
+	// An old program left by an update is removed here, once it is no longer running.
+	miseajour.NettoyerAncien(exe)
 	s.prefs = lirePrefs(config)
 	if s.prefs.Langue != i18n.FR && s.prefs.Langue != i18n.EN {
 		s.prefs.Langue = i18n.Langue(langueSysteme)
@@ -134,6 +181,10 @@ func (s *Service) Rafraichir() Etat {
 	s.etapes = map[string]string{}
 	s.lignes = map[string]string{}
 	s.rapport = nil
+	s.maj.lu = false
+	s.maj.erreur = false
+	s.maj.message = ""
+	s.maj.versions = serveur.Versions{}
 
 	r, err := reglages.Charger(s.config, s.exe)
 	if err != nil {
@@ -148,6 +199,8 @@ func (s *Service) Rafraichir() Etat {
 		s.message = err.Error()
 		return s.etatLocked()
 	}
+
+	s.lireMisesAJour(c)
 
 	s.dossier = s.trouverDossier()
 	if s.dossier == "" {
@@ -331,7 +384,216 @@ func (s *Service) etatLocked() Etat {
 			Cle: cle, Nom: s.t(nomEtape(cle)), Etat: etat, Ligne: s.t(ligne),
 		})
 	}
+	e.MiseAJour = s.miseAJourLocked()
 	return e
+}
+
+// miseAJourLocked computes what the window shows about updates. The server's versions are kept from the last read.
+func (s *Service) miseAJourLocked() MiseAJourVue {
+	v := MiseAJourVue{
+		VersionProgramme: s.version,
+		Lu:               s.maj.lu,
+		Occupe:           s.maj.enCours,
+		Erreur:           s.maj.erreur,
+		Message:          s.t(s.maj.message),
+		Recharger:        s.maj.recharger,
+	}
+	if s.dossier != "" {
+		v.AddonPresent = dossierExiste(jeu.DossierAddon(s.dossier))
+		v.AuctionatorAbsent = !dossierExiste(filepath.Join(s.dossier, "Interface", "AddOns", "Auctionator"))
+	}
+	if v.AddonPresent {
+		v.AddonVersion = miseajour.VersionAddonInstallee(s.config)
+	}
+	if !s.maj.lu {
+		return v
+	}
+	if p := s.maj.versions.Programme[systemeCourant()]; p != nil {
+		v.ProgrammePubliee = true
+		if p.Version != s.maj.programmeInstallee && miseajour.PlusRecente(p.Version, s.version) {
+			v.ProgrammeNouvelle = p.Version
+		}
+	}
+	if a := s.maj.versions.Addon; a != nil {
+		v.AddonPublie = true
+		if !v.AddonPresent || v.AddonVersion != a.Version {
+			v.AddonNouvelle = a.Version
+		}
+	}
+	return v
+}
+
+func dossierExiste(chemin string) bool {
+	info, err := os.Stat(chemin)
+	return err == nil && info.IsDir()
+}
+
+// DefinirVersion sets the program version shown in the window (set at build time by the main package).
+func (s *Service) DefinirVersion(version string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.version = version
+}
+
+// lireMisesAJour reads the published versions. It sends only the read request and writes nothing.
+// A failure is shown in the update part only; the send is not affected.
+func (s *Service) lireMisesAJour(c *serveur.Client) {
+	v, err := c.Versions()
+	if err != nil {
+		s.maj.erreur = true
+		s.maj.message = err.Error()
+		return
+	}
+	s.maj.versions = v
+	s.maj.lu = true
+}
+
+// MettreAJourProgramme replaces this program by the published one, after a click. The settings block of the
+// member is kept. Nothing is replaced unless the download has the announced sha256 and size.
+func (s *Service) MettreAJourProgramme() Etat {
+	s.mu.Lock()
+	pub := s.maj.versions.Programme[systemeCourant()]
+	if s.maj.enCours {
+		s.maj.message = "Une mise à jour est déjà en cours."
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	if !s.maj.lu || pub == nil || pub.Version == s.maj.programmeInstallee || !miseajour.PlusRecente(pub.Version, s.version) {
+		s.maj.message = "Aucune nouvelle version du programme à installer."
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	s.maj.enCours = true
+	s.maj.erreur = false
+	s.maj.message = ""
+	exe, config, voulu := s.exe, s.config, *pub
+	s.mu.Unlock()
+
+	err := installerProgramme(exe, config, voulu)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.maj.enCours = false
+	if err != nil {
+		s.maj.erreur = true
+		s.maj.message = err.Error()
+	} else {
+		s.maj.programmeInstallee = voulu.Version
+		s.maj.message = "Programme mis à jour. Ferme-le puis relance-le pour utiliser la nouvelle version."
+	}
+	return s.etatLocked()
+}
+
+// installerProgramme downloads the program, checks it, and puts it in place of exe.
+func installerProgramme(exe, config string, pub serveur.Publication) error {
+	r, err := reglages.Charger(config, exe)
+	if err != nil {
+		return err
+	}
+	js, err := json.Marshal(r)
+	if err != nil {
+		return errors.New("Réglages impossibles à préparer pour la mise à jour.")
+	}
+	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	if err != nil {
+		return err
+	}
+	donnees, err := c.Telecharger("/api/livraison/programme?systeme="+systemeCourant(), miseajour.TailleMaxProgramme)
+	if err != nil {
+		return err
+	}
+	if err := miseajour.VerifierPublication(donnees, pub); err != nil {
+		return err
+	}
+	staged, err := miseajour.PreparerProgramme(exe, donnees, js)
+	if err != nil {
+		return err
+	}
+	return miseajour.RemplacerProgramme(exe, staged)
+}
+
+// InstallerAddon installs or updates the CalimeHV addon, after a click. Only the CalimeHV folder of the game is
+// written. Choix.lua is kept. The game must be reloaded afterwards (/reload) to read the new addon.
+func (s *Service) InstallerAddon() Etat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.maj.versions.Addon
+	switch {
+	case s.maj.enCours:
+		s.maj.message = "Une mise à jour est déjà en cours."
+		return s.etatLocked()
+	case s.occupe:
+		s.maj.message = "Attends la fin de l'envoi avant d'installer l'addon."
+		return s.etatLocked()
+	case !s.maj.lu || a == nil:
+		s.maj.message = "Aucun addon publié pour l'instant."
+		return s.etatLocked()
+	case s.dossier == "":
+		s.maj.erreur = true
+		s.maj.message = "Le dossier du jeu n'est pas encore connu."
+		return s.etatLocked()
+	case s.miseAJourLocked().AddonNouvelle == "":
+		s.maj.message = "L'addon CalimeHV est déjà à jour."
+		return s.etatLocked()
+	}
+	s.maj.enCours = true
+	s.maj.erreur = false
+	s.maj.message = ""
+	dossier, config, exe, voulu := s.dossier, s.config, s.exe, *a
+	s.mu.Unlock()
+
+	err := installerAddon(exe, config, dossier, voulu)
+
+	s.mu.Lock()
+	s.maj.enCours = false
+	if err != nil {
+		s.maj.erreur = true
+		s.maj.message = err.Error()
+	} else {
+		s.maj.recharger = true
+		s.maj.message = "Addon CalimeHV installé ou mis à jour."
+	}
+	return s.etatLocked()
+}
+
+// installerAddon downloads the addon zip, checks it, and writes its files in the CalimeHV folder.
+func installerAddon(exe, config, dossier string, pub serveur.Publication) error {
+	r, err := reglages.Charger(config, exe)
+	if err != nil {
+		return err
+	}
+	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	if err != nil {
+		return err
+	}
+	zipDonnees, err := c.Telecharger("/api/livraison/addon", miseajour.TailleMaxAddon)
+	if err != nil {
+		return err
+	}
+	if err := miseajour.VerifierPublication(zipDonnees, pub); err != nil {
+		return err
+	}
+	fichiers, err := miseajour.LireAddon(zipDonnees)
+	if err != nil {
+		return err
+	}
+	if err := miseajour.InstallerAddon(dossier, fichiers); err != nil {
+		return err
+	}
+	return miseajour.EcrireVersionAddon(config, pub.Version, pub.Sha256)
+}
+
+// LienAuctionator returns the official Auctionator page when Auctionator is missing from the game folder, and
+// "" otherwise. Nothing is downloaded or written: the window only opens this link.
+func (s *Service) LienAuctionator() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dossier == "" || dossierExiste(filepath.Join(s.dossier, "Interface", "AddOns", "Auctionator")) {
+		return ""
+	}
+	return LienAuctionator
 }
 
 // nomEtape gives the French name of a step; the window translates it.

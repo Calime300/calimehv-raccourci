@@ -128,6 +128,12 @@ func Nouveau(adresse, acces string) (*Client, error) {
 
 // demander sends one request and returns its status and body (at most 1 MB read).
 func (c *Client) demander(methode, chemin, typeCorps string, corps []byte, entetes map[string]string) (int, []byte, error) {
+	return c.demanderLimite(methode, chemin, typeCorps, corps, entetes, 1<<20)
+}
+
+// demanderLimite is demander with a limit on the body read (limite bytes at most).
+func (c *Client) demanderLimite(methode, chemin, typeCorps string, corps []byte, entetes map[string]string,
+	limite int64) (int, []byte, error) {
 	var lecteur io.Reader
 	if corps != nil {
 		lecteur = bytes.NewReader(corps)
@@ -149,7 +155,7 @@ func (c *Client) demander(methode, chemin, typeCorps string, corps []byte, entet
 		return 0, nil, errors.New("Serveur injoignable ou délai dépassé. Vérifie l'adresse et que le serveur tourne.")
 	}
 	defer rep.Body.Close()
-	donnees, err := io.ReadAll(io.LimitReader(rep.Body, 1<<20))
+	donnees, err := io.ReadAll(io.LimitReader(rep.Body, limite))
 	if err != nil {
 		return 0, nil, errors.New("Connexion coupée pendant la réponse du serveur.")
 	}
@@ -273,4 +279,50 @@ func (c *Client) EnvoyerFichier(genre string, donnees []byte, mtime int64) (Bila
 		return Bilan{}, errors.New("Réponse inattendue du serveur.")
 	}
 	return Bilan{Changed: rep.Changed, Summary: rep.Summary}, nil
+}
+
+// Publication is one published file (the program for one system, or the addon), as the server describes it.
+type Publication struct {
+	Version string `json:"version"`
+	Sha256  string `json:"sha256"`
+	Taille  int64  `json:"taille"`
+}
+
+// Versions is the answer of GET /api/livraison/versions. A system or the addon that is not published has no
+// entry (nil here).
+type Versions struct {
+	Programme map[string]*Publication `json:"programme"`
+	Addon     *Publication            `json:"addon"`
+}
+
+// Versions reads the published versions. Nothing is written.
+func (c *Client) Versions() (Versions, error) {
+	code, corps, err := c.demander("GET", "/api/livraison/versions", "", nil, nil)
+	if err != nil {
+		return Versions{}, err
+	}
+	if code != 200 {
+		return Versions{}, erreurHTTP(code, corps)
+	}
+	var v Versions
+	if err := json.Unmarshal(corps, &v); err != nil {
+		return Versions{}, errors.New("Réponse inattendue du serveur (versions).")
+	}
+	return v, nil
+}
+
+// Telecharger reads one file the server serves (the program or the addon zip). It refuses a file bigger than
+// limite bytes. The token is sent as on every call, and no redirect is followed.
+func (c *Client) Telecharger(chemin string, limite int64) ([]byte, error) {
+	code, corps, err := c.demanderLimite("GET", chemin, "", nil, nil, limite+1)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, erreurHTTP(code, corps)
+	}
+	if int64(len(corps)) > limite {
+		return nil, errors.New("Fichier trop gros pour le programme : téléchargement arrêté.")
+	}
+	return corps, nil
 }
