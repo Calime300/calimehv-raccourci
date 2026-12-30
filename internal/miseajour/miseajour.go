@@ -248,8 +248,8 @@ func lireEntree(f *zip.File) ([]byte, error) {
 	return donnees, nil
 }
 
-// InstallerAddon writes the checked files into dossierJeu/Interface/AddOns/CalimeHV. Choix.lua is kept when it
-// already exists (it holds the members' choices). The folder Interface/AddOns must exist already. Each file is
+// InstallerAddon writes the files of the addon into dossierJeu/Interface/AddOns/CalimeHV. The folder
+// Interface/AddOns must exist already. Each file is
 // written to a temporary file first, then renamed. When a step fails, the files already written are put back as
 // they were, and the new ones are removed.
 func InstallerAddon(dossierJeu string, fichiers []Fichier) error {
@@ -284,11 +284,6 @@ func InstallerAddon(dossierJeu string, fichiers []Fichier) error {
 		if rel, err := filepath.Rel(dossier, cible); err != nil || strings.HasPrefix(rel, "..") {
 			retour()
 			return errors.New("Addon : chemin refusé. Rien n'a été installé.")
-		}
-		if f.Chemin == "Choix.lua" {
-			if _, err := os.Stat(cible); err == nil {
-				continue // keep the members' choices
-			}
 		}
 		if err := os.MkdirAll(filepath.Dir(cible), 0o755); err != nil {
 			retour()

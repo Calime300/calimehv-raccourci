@@ -10,9 +10,10 @@ lit et montre, sans rien écrire ni envoyer.
 
 - **Cases et personnages** : les mêmes que sur le site, enregistrés au clic. Seuls les personnages déjà connectés avec
   l'addon apparaissent.
-- **Envoyer** : envoie les seules données choisies et écrit `Choix.lua` dans le dossier de l'addon. Taper ensuite
-  `/reload` en jeu.
-- **Mises à jour** : le programme et l'addon, après un clic. Auctionator s'installe à part (le programme montre un lien).
+- **Envoyer** : envoie les données du jeu. L'addon recueille tout ; le programme et le site choisissent ce qui part.
+  Envoyer n'écrit rien dans le jeu.
+- **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
+  taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
 
 ## Fabriquer

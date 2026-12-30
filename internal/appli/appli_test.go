@@ -154,8 +154,9 @@ func TestEnvoyerAvecClicEtRapportSansJeton(t *testing.T) {
 	if !strings.Contains(rapport, "done") {
 		t.Errorf("rapport sans états : %s", rapport)
 	}
-	if _, err := os.Stat(filepath.Join(jeu, "Interface", "AddOns", "CalimeHV", "Choix.lua")); err != nil {
-		t.Errorf("Choix.lua non écrit après le clic : %v", err)
+	// A click never writes in the game folder: no Choix.lua is created.
+	if _, err := os.Stat(filepath.Join(jeu, "Interface", "AddOns", "CalimeHV", "Choix.lua")); !os.IsNotExist(err) {
+		t.Errorf("Choix.lua écrit par un clic : %v", err)
 	}
 }
 

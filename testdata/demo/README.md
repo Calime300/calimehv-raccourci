@@ -67,6 +67,6 @@ lancement, le programme lit les réglages, le dossier du jeu et le compte, et mo
 n'est écrit dans le jeu et rien n'est envoyé à ce moment-là.
 
 Clique sur « Envoyer ». Le serveur de démonstration écrit `testdata/demo/recu/addon.lua` (et `auctionator.lua`
-si la case « scans » est cochée). Le programme écrit `Choix.lua` dans `testdata/demo/jeu/Interface/AddOns/CalimeHV/`.
+si la case « scans » est cochée). Envoyer n'écrit rien dans le jeu.
 
 Personnages à voir : `Exemple Un` (dans le compte, case cochée) et `Exemple Deux` (hors compte, case désactivée).

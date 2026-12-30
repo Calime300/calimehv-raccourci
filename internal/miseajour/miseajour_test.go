@@ -190,7 +190,6 @@ func TestLireAddonAccepte(t *testing.T) {
 	zipDonnees := faireZip(t, []entree{
 		{"CalimeHV/", "", 0},
 		{"CalimeHV/CalimeHV.toc", "## Title: CalimeHV", 0},
-		{"CalimeHV/Choix.lua", "-- vide", 0},
 		{"CalimeHV/Core/a.lua", "print(1)", 0},
 	})
 	fichiers, err := LireAddon(zipDonnees)
@@ -202,23 +201,22 @@ func TestLireAddonAccepte(t *testing.T) {
 		chemins = append(chemins, f.Chemin)
 	}
 	sort.Strings(chemins)
-	voulu := "CalimeHV.toc,Choix.lua,Core/a.lua"
+	voulu := "CalimeHV.toc,Core/a.lua"
 	if got := strings.Join(chemins, ","); got != voulu {
 		t.Errorf("chemins = %s ; attendu %s", got, voulu)
 	}
 }
 
-// The zip's Choix.lua never replaces the members' one; the other files are written; nothing else is written.
-func TestInstallerAddonGardeChoix(t *testing.T) {
+// A zip without Choix.lua installs fine; an old Choix.lua left in the folder is not touched (nothing loads it).
+func TestInstallerAddonSansChoixLua(t *testing.T) {
 	jeu := jeuDeTest(t)
 	addon := filepath.Join(jeu, "Interface", "AddOns", "CalimeHV")
-	ecrire(t, filepath.Join(addon, "Choix.lua"), "choix du membre")
+	ecrire(t, filepath.Join(addon, "Choix.lua"), "ancien choix")
 	ecrire(t, filepath.Join(addon, "CalimeHV.toc"), "ancien")
 	avant := instantane(t, jeu)
 
 	fichiers, err := LireAddon(faireZip(t, []entree{
 		{"CalimeHV/CalimeHV.toc", "nouveau", 0},
-		{"CalimeHV/Choix.lua", "vide", 0},
 		{"CalimeHV/Core/a.lua", "a", 0},
 	}))
 	if err != nil {
@@ -228,8 +226,8 @@ func TestInstallerAddonGardeChoix(t *testing.T) {
 		t.Fatalf("installation : %v", err)
 	}
 	apres := instantane(t, jeu)
-	if apres["Interface/AddOns/CalimeHV/Choix.lua"] != "choix du membre" {
-		t.Errorf("Choix.lua a été remplacé")
+	if apres["Interface/AddOns/CalimeHV/Choix.lua"] != "ancien choix" {
+		t.Errorf("Choix.lua laissé dans le dossier a été touché")
 	}
 	if apres["Interface/AddOns/CalimeHV/CalimeHV.toc"] != "nouveau" {
 		t.Errorf("CalimeHV.toc non mis à jour")
@@ -244,25 +242,6 @@ func TestInstallerAddonGardeChoix(t *testing.T) {
 	}
 	if apres["Interface/AddOns/Auctionator/Auctionator.toc"] != "auctionator" {
 		t.Errorf("Auctionator touché")
-	}
-}
-
-// Without Choix.lua in the folder, the zip's one is written (the empty default).
-func TestInstallerAddonCreeChoixAbsent(t *testing.T) {
-	jeu := jeuDeTest(t)
-	fichiers, err := LireAddon(faireZip(t, []entree{
-		{"CalimeHV/CalimeHV.toc", "t", 0},
-		{"CalimeHV/Choix.lua", "vide", 0},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := InstallerAddon(jeu, fichiers); err != nil {
-		t.Fatal(err)
-	}
-	donnees, err := os.ReadFile(filepath.Join(jeu, "Interface", "AddOns", "CalimeHV", "Choix.lua"))
-	if err != nil || string(donnees) != "vide" {
-		t.Errorf("Choix.lua absent non créé : %v %q", err, donnees)
 	}
 }
 

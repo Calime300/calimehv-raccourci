@@ -103,9 +103,6 @@ var (
 			"Several account folders: pick yours in the list."},
 		{"Choisis un dossier de la liste.", "Choose a folder from the list."},
 		{"Impossible de mémoriser le compte choisi.", "Cannot remember the chosen account."},
-		{"dossier de l'addon CalimeHV introuvable : installe l'addon avant d'envoyer des choix.",
-			"CalimeHV addon folder not found: install the addon before sending choices."},
-		{"Choix.lua impossible à écrire.", "Choix.lua cannot be written."},
 
 		// The send (internal/envoi)
 		{"Réglages reçus du serveur.", "Settings received from the server."},
@@ -117,8 +114,6 @@ var (
 		{"Cases envoyées au serveur.", "Boxes sent to the server."},
 		{"Cases : déjà à jour, rien envoyé.", "Boxes: already up to date, nothing sent."},
 		{"Cases non envoyées : rien d'autre n'a été envoyé. {}", "Boxes not sent: nothing else was sent. {}"},
-		{"Choix.lua : écrit.", "Choix.lua: written."},
-		{"Choix.lua : inchangé.", "Choix.lua: unchanged."},
 		{"Choix envoyés au serveur : {}.", "Choices sent to the server: {}."},
 		{"Choix : {} à envoyer au serveur à chaque envoi.", "Choices: {} to send to the server at each send."},
 		{"Choix : rien de nouveau pour le serveur.", "Choices: nothing new for the server."},
@@ -245,7 +240,6 @@ var (
 		{"Réglages du serveur", "Server settings"},
 		{"Dossier du jeu et compte", "Game folder and account"},
 		{"Cases", "Boxes"},
-		{"Choix.lua", "Choix.lua"},
 		{"Choix des personnages", "Characters' choices"},
 		{"CalimeHV", "CalimeHV"},
 		{"Auctionator", "Auctionator"},

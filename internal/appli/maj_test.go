@@ -242,14 +242,13 @@ func TestInstallerAddonEcritSeulDansCalimeHV(t *testing.T) {
 	var demandes []string
 	zipBon := zipAddon(t, map[string]string{
 		"CalimeHV/CalimeHV.toc": "## Title: CalimeHV",
-		"CalimeHV/Choix.lua":    "-- vide",
 		"CalimeHV/Core/a.lua":   "print('a')",
 	})
 	srv := faireServeurMaj(t, versionsJSON(nil, "", zipBon, "1.0"), nil, zipBon, &demandes)
 	defer srv.Close()
 	config := faireConfig(t, srv.URL)
 	jeu := faireJeu(t)
-	// Choix.lua of the member already exists and must stay.
+	// An old Choix.lua left in the folder is not touched by the install.
 	if err := os.WriteFile(filepath.Join(jeu, "Interface", "AddOns", "CalimeHV", "Choix.lua"), []byte("choix"), 0o644); err != nil {
 		t.Fatal(err)
 	}

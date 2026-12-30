@@ -1,13 +1,12 @@
-// Package envoi reads the settings and the choices from the server, merges the choices with the addon's,
-// writes Choix.lua, and sends only the parts that changed (the filtered CalimeHVDB, and the Auctionator file
-// when the scans box is checked).
+// Package envoi reads the settings and the characters' choices from the server, and sends only the parts that
+// changed (the filtered CalimeHVDB, and the Auctionator file when the scans box is checked). The game's saved
+// data is only read: the boxes and characters come from the server and from the window, never from the game.
 //
 // Preparer only reads: it says what a send would do. Envoyer does the same reading, then applies the boxes and
-// characters chosen in the window, writes Choix.lua and sends.
+// characters chosen in the window and sends. Nothing is written in the game folder.
 package envoi
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -30,9 +29,6 @@ import (
 // NomEtat is the file that keeps the hash of the last accepted send of each file.
 const NomEtat = "etat.json"
 
-// nomsBoites are the five boxes, in the order of the window and of Choix.lua.
-var nomsBoites = []string{"stock", "ventes", "or", "metiers", "scans"}
-
 // cleDernier is the etat.json key that keeps the time of the last complete send.
 const cleDernier = "dernier"
 
@@ -41,14 +37,13 @@ const (
 	EtapeLecture     = "lecture"
 	EtapeJeu         = "jeu"
 	EtapeCases       = "cases"
-	EtapeChoixLua    = "choixlua"
 	EtapePersonnages = "personnages"
 	EtapeAddon       = "addon"
 	EtapeAuctionator = "auctionator"
 )
 
 // EtapesOrdre lists the step keys in order.
-var EtapesOrdre = []string{EtapeLecture, EtapeJeu, EtapeCases, EtapeChoixLua, EtapePersonnages, EtapeAddon, EtapeAuctionator}
+var EtapesOrdre = []string{EtapeLecture, EtapeJeu, EtapeCases, EtapePersonnages, EtapeAddon, EtapeAuctionator}
 
 // States of one step.
 const (
@@ -86,8 +81,7 @@ type EtatEnvoi struct {
 
 // Rapport holds one French line per step, for the window and the logs. It never holds the token.
 type Rapport struct {
-	Lignes        []string
-	ChoixLuaEcrit bool // true when Choix.lua was written: the member must /reload in the game
+	Lignes []string
 }
 
 func (r *Rapport) ajouter(ligne string) {
@@ -111,11 +105,10 @@ type Apercu struct {
 	Serveur            serveur.Reglages // the server's settings as read (boxes, characters, erasure)
 	Compte             string           // account folder chosen ("" when none)
 	Personnages        []PersonnageVu
-	BoitesJeu          map[string]choix.Choix // boxes chosen in the game (kept by the window to merge later)
-	EnvoiAddon         bool                   // the addon data would be sent
-	EnvoiAuctionator   bool                   // the Auctionator file would be sent
-	AuctionatorPresent bool                   // the Auctionator file exists in the account
-	DernierEnvoi       int64                  // time of the last complete send, 0 if never
+	EnvoiAddon         bool  // the addon data would be sent
+	EnvoiAuctionator   bool  // the Auctionator file would be sent
+	AuctionatorPresent bool  // the Auctionator file exists in the account
+	DernierEnvoi       int64 // time of the last complete send, 0 if never
 	Etapes             map[string]string
 	Lignes             map[string]string // French preview line per step key
 }
@@ -128,7 +121,6 @@ type contexte struct {
 	nomCompte        string
 	db               *lua.Table
 	fusion           map[string]choix.Choix
-	boitesJeu        map[string]choix.Choix // boxes chosen in the game, dated; only the ones with a date
 	mtimeAddon       int64
 	auctionator      []byte
 	mtimeAuctionator int64
@@ -162,8 +154,8 @@ func Executer(c *serveur.Client, opts Options) (Rapport, error) {
 }
 
 // Envoyer runs one send: it reads as Preparer does, then applies the boxes and characters chosen in opts,
-// writes Choix.lua, and sends what changed. A failed step is reported and the others still run, except a
-// failed change of boxes, which stops the send (nothing else may be sent with the old boxes).
+// and sends what changed. A failed step is reported and the others still run, except a failed change of
+// boxes, which stops the send (nothing else may be sent with the old boxes).
 // etat.json keeps the old record of a file whose send failed.
 func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error) {
 	var rapport Rapport
@@ -184,21 +176,8 @@ func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error)
 		return rapport, err
 	}
 
-	// 1. Boxes chosen in the game that are newer than the server's: sent first, before any data is sent or
-	// filtered by the boxes. If this call fails, nothing else is sent.
+	// 1. Boxes changed in the window: sent only when they differ from the server's.
 	say(EtapeCases, EtatEnCours, "")
-	nJeu := 0
-	if aEnvoyer := boitesAEnvoyer(ctx.rep, ctx.boitesJeu); len(aEnvoyer) > 0 {
-		apres, err := c.EnvoyerBoitesDatees(aEnvoyer)
-		if err != nil {
-			echec(EtapeCases, err)
-			return rapport, errors.New("Cases non envoyées : rien d'autre n'a été envoyé. " + err.Error())
-		}
-		ctx.majReponse(apres)
-		nJeu = len(aEnvoyer)
-	}
-
-	// 2. Boxes changed in the window: sent only when they differ from the server's.
 	if bv := opts.BoitesVoulues; bv != nil && *bv != ctx.rep.Boites {
 		apres, err := c.EnvoyerBoites(*bv)
 		if err != nil {
@@ -207,13 +186,11 @@ func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error)
 		}
 		ctx.majReponse(apres)
 		say(EtapeCases, EtatFait, "Cases envoyées au serveur.")
-	} else if nJeu > 0 {
-		say(EtapeCases, EtatFait, fmt.Sprintf("Cases du jeu envoyées au serveur : %d.", nJeu))
 	} else {
 		say(EtapeCases, EtatFait, "Cases : déjà à jour, rien envoyé.")
 	}
 
-	// 3. Characters changed in the window: dated now, so they win over older choices.
+	// 2. Characters changed in the window: dated now, so they win over older choices.
 	maintenant := time.Now().Unix()
 	for cle, coche := range opts.ChoixVoulus {
 		v, connu := ctx.fusion[cle]
@@ -225,19 +202,7 @@ func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error)
 		ctx.fusion[cle] = v
 	}
 
-	// 4. Choix.lua, read by the addon after /reload. This is the only file written in the game folder.
-	// It holds the server's values, after the sends above.
-	say(EtapeChoixLua, EtatEnCours, "")
-	if changed, err := ecrireChoix(opts.DossierJeu, ctx.fusion, serveurBoites(ctx.rep)); err != nil {
-		echec(EtapeChoixLua, err)
-	} else if changed {
-		rapport.ChoixLuaEcrit = true
-		say(EtapeChoixLua, EtatFait, "Choix.lua : écrit.")
-	} else {
-		say(EtapeChoixLua, EtatFait, "Choix.lua : inchangé.")
-	}
-
-	// 5. The choices that the server does not have yet.
+	// 3. The choices that the server does not have yet.
 	say(EtapePersonnages, EtatEnCours, "")
 	if liste := ctx.choixAEnvoyer(); len(liste) > 0 {
 		if apres, err := c.EnvoyerPersonnages(liste); err != nil {
@@ -250,7 +215,7 @@ func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error)
 		say(EtapePersonnages, EtatFait, "Choix : rien de nouveau pour le serveur.")
 	}
 
-	// 6. The filtered CalimeHVDB: checked characters and parts only.
+	// 4. The filtered CalimeHVDB: checked characters and parts only.
 	say(EtapeAddon, EtatEnCours, "")
 	if texte, err := ctx.fichierAddon(); err != nil {
 		echec(EtapeAddon, err)
@@ -260,9 +225,9 @@ func Envoyer(c *serveur.Client, opts Options, prog Progression) (Rapport, error)
 		echecs = append(echecs, err.Error())
 	}
 
-	// 7. Auctionator: only when the scans box is checked.
+	// 5. Auctionator: only when the scans box is checked.
 	say(EtapeAuctionator, EtatEnCours, "")
-	if !ctx.boitesVues().Scans {
+	if !ctx.rep.Boites.Scans {
 		say(EtapeAuctionator, EtatFait, "Auctionator : case « scans » non cochée, rien envoyé.")
 	} else if ctx.auctionatorOK != nil {
 		echec(EtapeAuctionator, ctx.auctionatorOK)
@@ -337,9 +302,10 @@ func charger(c *serveur.Client, opts Options, say func(etape, etat, ligne string
 	say(EtapeJeu, EtatFait, "Compte utilisé : "+nomCompte)
 
 	ctx := &contexte{opts: opts, rep: rep, etat: etat, nomCompte: nomCompte, db: db}
-	ctx.fusion = choix.Fusionner(choixAddon(db), ctx.serveurChoix())
+	// The characters' choices come from the server only. A character found in the saved data but not chosen yet
+	// is checked (see cocherInconnus).
+	ctx.fusion = ctx.serveurChoix()
 	cocherInconnus(db, ctx.fusion)
-	ctx.boitesJeu = boitesDuJeu(db)
 	ctx.mtimeAddon = mtimeAddon
 	ctx.auctionator, ctx.mtimeAuctionator, ctx.auctionatorOK = fichier.LireStable(
 		filepath.Join(jeu.DossierSavedVariables(dossierCompte), "Auctionator.lua"), serveur.TailleMaxLue)
@@ -349,11 +315,6 @@ func charger(c *serveur.Client, opts Options, say func(etape, etat, ligne string
 // serveurChoix indexes the server's characters with the keys of the addon.
 func (ctx *contexte) serveurChoix() map[string]choix.Choix {
 	return choixServeur(ctx.db, ctx.rep.Personnages)
-}
-
-// boitesVues returns the five boxes as they are or will be after the sends: the game's choice when it is newer.
-func (ctx *contexte) boitesVues() serveur.Boites {
-	return BoitesVus(ctx.rep, ctx.boitesJeu)
 }
 
 // majReponse keeps the server's newest answer (boxes, characters, erasure date).
@@ -389,7 +350,7 @@ func (ctx *contexte) fichierAddon() ([]byte, error) {
 			coches[cle] = true
 		}
 	}
-	filtree := filtre.Filtrer(ctx.db, coches, ctx.boitesVues())
+	filtree := filtre.Filtrer(ctx.db, coches, ctx.rep.Boites)
 	if filtree.Sous("personnages").Len() == 0 {
 		return nil, nil
 	}
@@ -398,8 +359,7 @@ func (ctx *contexte) fichierAddon() ([]byte, error) {
 
 // apercu fills what the window shows before a click. It only reads.
 func (ctx *contexte) apercu(ap *Apercu) {
-	ap.Boites = ctx.boitesVues()
-	ap.BoitesJeu = ctx.boitesJeu
+	ap.Boites = ctx.rep.Boites
 	ap.Serveur = ctx.rep
 	ap.Compte = ctx.nomCompte
 	ap.DernierEnvoi = ctx.etat[cleDernier].EnvoyeLe
@@ -510,27 +470,6 @@ func cocherInconnus(db *lua.Table, fusion map[string]choix.Choix) {
 	}
 }
 
-// choixAddon reads CalimeHVDB.choix with the names of each character.
-func choixAddon(db *lua.Table) map[string]choix.Choix {
-	res := map[string]choix.Choix{}
-	for _, cle := range db.Sous("choix").Cles() {
-		nom, ok := cle.(string)
-		if !ok {
-			continue
-		}
-		entree := db.Sous("choix").Sous(nom)
-		date, _ := entree.Entier("date")
-		contenu := db.Sous("personnages").Sous(nom).Sous("identite").Sous("contenu")
-		res[nom] = choix.Choix{
-			Royaume: contenu.Texte("royaume"),
-			Nom:     contenu.Texte("nom"),
-			Coche:   entree.Booleen("coche"),
-			Date:    date,
-		}
-	}
-	return res
-}
-
 // choixServeur indexes the server's characters by key.
 func choixServeur(db *lua.Table, personnages []serveur.Personnage) map[string]choix.Choix {
 	res := map[string]choix.Choix{}
@@ -556,134 +495,6 @@ func choixServeur(db *lua.Table, personnages []serveur.Personnage) map[string]ch
 func memePersonnage(royaumeA, nomA, royaumeB, nomB string) bool {
 	return strings.EqualFold(nomA, nomB) &&
 		(royaumeA == "" || royaumeB == "" || strings.EqualFold(royaumeA, royaumeB))
-}
-
-// serveurBoites gives the server's five boxes with the date of each one, keyed by box name.
-func serveurBoites(rep serveur.Reglages) map[string]choix.Choix {
-	res := make(map[string]choix.Choix, len(nomsBoites))
-	for _, nom := range nomsBoites {
-		res[nom] = choix.Choix{Coche: valeurBoite(rep.Boites, nom), Date: rep.DateBoite(nom)}
-	}
-	return res
-}
-
-// BoitesVus returns the five boxes as the window shows them: for each box, the game's choice when it is newer
-// than the server's, else the server's. Nothing is sent or written.
-func BoitesVus(rep serveur.Reglages, jeu map[string]choix.Choix) serveur.Boites {
-	fusion := choix.Fusionner(jeu, serveurBoites(rep))
-	var b serveur.Boites
-	for _, nom := range nomsBoites {
-		poserBoite(&b, nom, fusion[nom].Coche)
-	}
-	return b
-}
-
-// boitesAEnvoyer lists the boxes chosen in the game whose merged value (checked and date) differs from the
-// server's: those are the game choices that are newer. Keys are box names.
-func boitesAEnvoyer(rep serveur.Reglages, jeu map[string]choix.Choix) map[string]serveur.BoiteDatee {
-	fusion := choix.Fusionner(jeu, serveurBoites(rep))
-	srv := serveurBoites(rep)
-	res := map[string]serveur.BoiteDatee{}
-	for nom := range jeu {
-		f, s := fusion[nom], srv[nom]
-		if f.Coche != s.Coche || f.Date != s.Date {
-			res[nom] = serveur.BoiteDatee{Coche: f.Coche, Date: f.Date}
-		}
-	}
-	return res
-}
-
-// boitesDuJeu reads the boxes clicked in the game (CalimeHVDB.boites). A box without a date was never chosen
-// and is left out.
-func boitesDuJeu(db *lua.Table) map[string]choix.Choix {
-	res := map[string]choix.Choix{}
-	for _, nom := range nomsBoites {
-		entree := db.Sous("boites").Sous(nom)
-		if entree == nil {
-			continue
-		}
-		date, _ := entree.Entier("date")
-		if date <= 0 {
-			continue
-		}
-		res[nom] = choix.Choix{Coche: entree.Booleen("coche"), Date: date}
-	}
-	return res
-}
-
-// valeurBoite returns the checked state of one box by its name.
-func valeurBoite(b serveur.Boites, nom string) bool {
-	switch nom {
-	case "stock":
-		return b.Stock
-	case "ventes":
-		return b.Ventes
-	case "or":
-		return b.Or
-	case "metiers":
-		return b.Metiers
-	case "scans":
-		return b.Scans
-	}
-	return false
-}
-
-// poserBoite sets the checked state of one box by its name.
-func poserBoite(b *serveur.Boites, nom string, coche bool) {
-	switch nom {
-	case "stock":
-		b.Stock = coche
-	case "ventes":
-		b.Ventes = coche
-	case "or":
-		b.Or = coche
-	case "metiers":
-		b.Metiers = coche
-	case "scans":
-		b.Scans = coche
-	}
-}
-
-// ecrireChoix writes Choix.lua in the addon's folder, only when its content changes. It holds the characters
-// (fusion) and the five boxes with their dates (boites). It returns true when the file was written.
-func ecrireChoix(dossierJeu string, fusion map[string]choix.Choix, boites map[string]choix.Choix) (bool, error) {
-	dossier := jeu.DossierAddon(dossierJeu)
-	if info, err := os.Stat(dossier); err != nil || !info.IsDir() {
-		return false, errors.New("dossier de l'addon CalimeHV introuvable : installe l'addon avant d'envoyer des choix.")
-	}
-	personnages := lua.NouvelleTable()
-	for cle, c := range fusion {
-		entree := lua.NouvelleTable()
-		entree.Set("coche", c.Coche)
-		entree.Set("date", c.Date)
-		personnages.Set(cle, entree)
-	}
-	table := lua.NouvelleTable()
-	table.Set("format", int64(1))
-	table.Set("personnages", personnages)
-	lesBoites := lua.NouvelleTable()
-	for _, nom := range nomsBoites {
-		b := boites[nom]
-		entree := lua.NouvelleTable()
-		entree.Set("coche", b.Coche)
-		entree.Set("date", b.Date)
-		lesBoites.Set(nom, entree) // "or" is a Lua keyword: the writer puts every key in ["..."]
-	}
-	table.Set("boites", lesBoites)
-	code, err := lua.Ecrire("CalimeHVChoixProgramme", table)
-	if err != nil {
-		return false, err
-	}
-	texte := append([]byte("-- Written by the CalimeHV program: do not edit.\n"), code...)
-
-	chemin := filepath.Join(dossier, "Choix.lua")
-	if actuel, err := os.ReadFile(chemin); err == nil && bytes.Equal(actuel, texte) {
-		return false, nil
-	}
-	if err := fichier.EcrireAtomique(chemin, texte, 0o644); err != nil {
-		return false, errors.New("Choix.lua impossible à écrire.")
-	}
-	return true, nil
 }
 
 // lireEtat reads etat.json. A missing file is an empty record.

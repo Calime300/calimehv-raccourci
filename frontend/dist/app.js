@@ -13,7 +13,6 @@ var RECEPTION = {
     "metiers": "Métiers et recettes",
     "scans": "Scans Auctionator"
   },
-  "note_or": "décochée par défaut",
   "prefixe_decoche": "Si tu la décoches : ",
   "pertes": {
     "stock": "ton stock disparaît du site : « À vendre maintenant », « Les sacoches » et la valeur de tes objets.",
@@ -31,7 +30,6 @@ var RECEPTION = {
 var RECEPTION_EN = {
   ordre: RECEPTION.ordre,
   libelles: { or: "Gold", stock: "Stock", ventes: "Listings", metiers: "Professions and recipes", scans: "Auctionator scans" },
-  note_or: "unchecked by default",
   prefixe_decoche: "If you uncheck it: ",
   pertes: {
     stock: "your stock leaves the site: “Sell now”, your bags and the value of your items.",
@@ -64,7 +62,6 @@ var RECEPTION_EN = {
       majAuctionator: "Auctionator n'est pas installé dans le jeu.", majAuctionatorBtn: "Ouvrir la page d'Auctionator",
       majNonLu: "Les mises à jour n'ont pas pu être lues : vérifie la connexion au serveur.",
       majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
-      rechargement: "Choix.lua a été écrit. Dans le jeu, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
       etapes: "Détail de l'envoi", envoyer: "Envoyer", envoiEnCours: "Envoi en cours…", rapport: "Copier le rapport",
       reessayer: "Réessayer", rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
       pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer ».",
@@ -86,7 +83,6 @@ var RECEPTION_EN = {
       majAuctionator: "Auctionator is not installed in the game.", majAuctionatorBtn: "Open the Auctionator page",
       majNonLu: "The updates could not be read: check the connection to the server.",
       majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
-      rechargement: "Choix.lua was written. In the game, type /reload (or log out) so the addon reads it.",
       etapes: "Send details", envoyer: "Send", envoiEnCours: "Sending…", rapport: "Copy the report",
       reessayer: "Try again", rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
       pretLu: "Tick what you want to send, then click “Send”.",
@@ -153,9 +149,6 @@ var RECEPTION_EN = {
     message.textContent = e.message || "";
     message.className = e.erreur ? "avis erreur message" : "avis vide message";
 
-    var rech = el("rechargement");
-    rech.textContent = t("rechargement");
-    rech.hidden = !e.rechargement;
 
     var envoyer = el("btn-envoyer");
     envoyer.textContent = e.occupe ? t("envoiEnCours") : t("envoyer");
@@ -233,9 +226,8 @@ var RECEPTION_EN = {
         });
       });
       label.appendChild(cb);
-      var nom = textesCases().libelles[cle] + (cle === "or" ? " (" + textesCases().note_or + ")" : "");
       var gras = document.createElement("strong");
-      gras.textContent = nom;
+      gras.textContent = textesCases().libelles[cle];
       label.appendChild(document.createTextNode(" "));
       label.appendChild(gras);
       var perte = document.createElement("p");

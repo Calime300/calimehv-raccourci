@@ -45,13 +45,6 @@ type Personnage struct {
 	Date    int64  `json:"date"`
 }
 
-// BoiteDatee is one box chosen in the game addon, with the date of that choice (seconds). It is sent with
-// boites_datees, and the server keeps it only when it is newer than its own choice.
-type BoiteDatee struct {
-	Coche bool  `json:"coche"`
-	Date  int64 `json:"date"`
-}
-
 // Reglages is the answer of GET /api/envoi/reglages.
 type Reglages struct {
 	Format      int              `json:"format"`
@@ -224,21 +217,6 @@ func (c *Client) EnvoyerPersonnages(liste []Personnage) (Reglages, error) {
 	corps, err := json.Marshal(map[string]any{"personnages": liste})
 	if err != nil {
 		return Reglages{}, errors.New("Choix impossibles à préparer pour l'envoi.")
-	}
-	code, rep, err := c.demander("PUT", "/api/envoi/reglages", "application/json", corps, nil)
-	if err != nil {
-		return Reglages{}, err
-	}
-	return lireReglages(code, rep)
-}
-
-// EnvoyerBoitesDatees sends the boxes chosen in the game addon, keyed by box name, each with its date. The server
-// applies each one only when it is newer than its own choice (on the same date, unchecked wins). The answer is
-// the settings, as for the other settings requests.
-func (c *Client) EnvoyerBoitesDatees(boites map[string]BoiteDatee) (Reglages, error) {
-	corps, err := json.Marshal(map[string]any{"boites_datees": boites})
-	if err != nil {
-		return Reglages{}, errors.New("Cases impossibles à préparer pour l'envoi.")
 	}
 	code, rep, err := c.demander("PUT", "/api/envoi/reglages", "application/json", corps, nil)
 	if err != nil {

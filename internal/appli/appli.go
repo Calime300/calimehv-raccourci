@@ -103,7 +103,6 @@ type Etat struct {
 	Occupe        bool           `json:"occupe"`  // a send is running
 	Message       string         `json:"message"` // one line for the member, translated ("" for none)
 	Erreur        bool           `json:"erreur"`  // the last step failed
-	Rechargement  bool           `json:"rechargement"`
 	DernierEnvoi  int64          `json:"dernierEnvoi"`
 	ReglagesLus   bool           `json:"reglagesLus"`  // boxes and characters were read from the server
 	Boites        serveur.Boites `json:"boites"`       // the server's boxes (changed at once on each click)
@@ -116,26 +115,24 @@ type Etat struct {
 
 // Service keeps the state of the window between two calls.
 type Service struct {
-	mu           sync.Mutex
-	exe          string
-	config       string
-	version      string // program version, set at build time
-	maj          majEtat
-	prefs        Prefs
-	lu           bool
-	apercu       envoi.Apercu
-	jeuBoites    map[string]choix.Choix // boxes chosen in the game, merged with the server's when shown
-	acces        string                 // kept to hide it from the report; never shown
-	dossier      string                 // game folder found or chosen; never shown in the report
-	etapes       map[string]string
-	lignes       map[string]string
-	occupe       bool
-	erreur       bool
-	message      string // French, translated on output
-	rechargement bool
-	rapport      []string
-	dernier      int64
-	comptes      []string // account folder names the member may pick from
+	mu      sync.Mutex
+	exe     string
+	config  string
+	version string // program version, set at build time
+	maj     majEtat
+	prefs   Prefs
+	lu      bool
+	apercu  envoi.Apercu
+	acces   string // kept to hide it from the report; never shown
+	dossier string // game folder found or chosen; never shown in the report
+	etapes  map[string]string
+	lignes  map[string]string
+	occupe  bool
+	erreur  bool
+	message string // French, translated on output
+	rapport []string
+	dernier int64
+	comptes []string // account folder names the member may pick from
 
 	// Boxes and characters: what the server has, read again on focus and every 30 s. A click is saved at once.
 	client          *serveur.Client // kept from the last read; nil before the first one
@@ -189,7 +186,6 @@ func (s *Service) Rafraichir() Etat {
 	defer s.mu.Unlock()
 	s.lu = false
 	s.erreur = false
-	s.rechargement = false
 	s.message = ""
 	s.etapes = map[string]string{}
 	s.lignes = map[string]string{}
@@ -199,7 +195,6 @@ func (s *Service) Rafraichir() Etat {
 	s.maj.message = ""
 	s.maj.versions = serveur.Versions{}
 	s.comptes = nil
-	s.jeuBoites = nil
 
 	r, err := reglages.Charger(s.config, s.exe)
 	if err != nil {
@@ -226,7 +221,6 @@ func (s *Service) Rafraichir() Etat {
 	}
 	ap, err := envoi.Preparer(c, envoi.Options{DossierJeu: s.dossier, DossierEtat: s.config, CompteChoisi: s.prefs.Compte})
 	s.apercu = ap
-	s.jeuBoites = ap.BoitesJeu
 	s.etapes = ap.Etapes
 	s.lignes = ap.Lignes
 	if err != nil {
@@ -346,7 +340,6 @@ func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 	}
 	s.occupe = true
 	s.erreur = false
-	s.rechargement = false
 	s.message = ""
 	s.rapport = nil
 	s.etapes = map[string]string{}
@@ -359,7 +352,6 @@ func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 		s.mu.Lock()
 		s.occupe = false
 		s.rapport = rap.Lignes
-		s.rechargement = rap.ChoixLuaEcrit
 		if err != nil {
 			s.erreur = true
 			s.message = "Rien n'a été envoyé. Corrige le problème, puis clique sur « Envoyer » pour recommencer."
@@ -531,7 +523,6 @@ func (s *Service) etatLocked() Etat {
 		Lu:            s.lu,
 		Occupe:        s.occupe,
 		Erreur:        s.erreur,
-		Rechargement:  s.rechargement,
 		DernierEnvoi:  s.dernier,
 		Message:       s.t(s.message),
 		Comptes:       s.comptes,
@@ -539,7 +530,7 @@ func (s *Service) etatLocked() Etat {
 	}
 	if s.reglagesOK {
 		e.ReglagesLus = true
-		e.Boites = envoi.BoitesVus(s.reglages, s.jeuBoites)
+		e.Boites = s.reglages.Boites
 		for _, p := range s.reglages.Personnages {
 			e.Personnages = append(e.Personnages, PersonneVue{
 				Cle: choix.Cle(p.Royaume, p.Nom), Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche,
@@ -690,7 +681,7 @@ func installerProgramme(exe, config string, pub serveur.Publication) error {
 }
 
 // InstallerAddon installs or updates the CalimeHV addon, after a click. Only the CalimeHV folder of the game is
-// written. Choix.lua is kept. The game must be reloaded afterwards (/reload) to read the new addon.
+// written. The game must be reloaded afterwards (/reload) to read the new addon.
 func (s *Service) InstallerAddon() Etat {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -780,8 +771,6 @@ func nomEtape(cle string) string {
 		return "Dossier du jeu et compte"
 	case envoi.EtapeCases:
 		return "Cases"
-	case envoi.EtapeChoixLua:
-		return "Choix.lua"
 	case envoi.EtapePersonnages:
 		return "Choix des personnages"
 	case envoi.EtapeAddon:
