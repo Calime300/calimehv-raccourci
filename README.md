@@ -10,6 +10,8 @@ lit et montre, sans rien écrire ni envoyer.
 
 - **Cases et personnages** : les mêmes que sur le site, enregistrés au clic. Seuls les personnages déjà connectés avec
   l'addon apparaissent.
+- **Retéléchargé** : un programme qui porte un autre accès que les réglages gardés sur le PC les remplace, et tout
+  est renvoyé au prochain envoi. Ne relance pas un ancien exe : il reprendrait la main.
 - **Envoyer** : envoie les données du jeu. L'addon recueille tout ; le programme et le site choisissent ce qui part.
   Envoyer n'écrit rien dans le jeu.
 - **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
