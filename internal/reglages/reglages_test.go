@@ -1,0 +1,89 @@
+package reglages
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"calimehv-raccourci/internal/bloc"
+)
+
+// blocTest is a settings block with a fake token.
+const blocTest = `{"format":1,"serveur":"http://localhost:8766","acces":"jeton-de-test-0123456789",` +
+	`"boites":{"stock":true,"ventes":false,"or":false,"metiers":true,"scans":true}}`
+
+// programmeAvecBloc writes a fake program that carries the settings block, and returns its path.
+func programmeAvecBloc(t *testing.T, js string) string {
+	t.Helper()
+	dossier := t.TempDir()
+	src := filepath.Join(dossier, "source.exe")
+	if err := os.WriteFile(src, []byte("FAUX-PROGRAMME"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dossier, "essai.exe")
+	if err := bloc.Append(src, exe, []byte(js)); err != nil {
+		t.Fatalf("bloc.Append : %v", err)
+	}
+	return exe
+}
+
+func TestChargerPremierLancement(t *testing.T) {
+	exe := programmeAvecBloc(t, blocTest)
+	config := filepath.Join(t.TempDir(), "config")
+
+	r, err := Charger(config, exe)
+	if err != nil {
+		t.Fatalf("Charger : %v", err)
+	}
+	if r.Acces != "jeton-de-test-0123456789" || !r.Boites.Scans || r.Boites.Ventes {
+		t.Errorf("réglages mal lus : serveur=%q boites=%+v", r.Serveur, r.Boites)
+	}
+	info, err := os.Stat(filepath.Join(config, NomFichier))
+	if err != nil {
+		t.Fatalf("la copie n'a pas été faite : %v", err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("droits de la copie = %v ; attendu 0600", info.Mode().Perm())
+	}
+
+	// The copy is used from now on, not the block of the program.
+	modifiee := strings.Replace(blocTest, "jeton-de-test-0123456789", "autre-jeton-de-test", 1)
+	if err := os.WriteFile(filepath.Join(config, NomFichier), []byte(modifiee), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r2, err := Charger(config, exe)
+	if err != nil {
+		t.Fatalf("second Charger : %v", err)
+	}
+	if r2.Acces != "autre-jeton-de-test" {
+		t.Errorf("la copie n'a pas été relue : acces = %q", r2.Acces)
+	}
+}
+
+func TestChargerSansBloc(t *testing.T) {
+	dossier := t.TempDir()
+	exe := filepath.Join(dossier, "sans-bloc.exe")
+	if err := os.WriteFile(exe, []byte("FAUX-PROGRAMME"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Charger(filepath.Join(dossier, "config"), exe)
+	if err == nil || !strings.Contains(err.Error(), "pas de réglages") {
+		t.Fatalf("erreur attendue, reçu %v", err)
+	}
+}
+
+func TestValiderRefuseLesMauvaisReglages(t *testing.T) {
+	mauvais := []string{
+		`{"format":2,"serveur":"https://serveur.exemple.fr","acces":"x"}`,
+		`{"format":1,"serveur":"http://serveur.exemple.fr","acces":"x"}`,
+		`{"format":1,"serveur":"https://serveur.exemple.fr","acces":"  "}`,
+		`pas du json`,
+	}
+	for _, js := range mauvais {
+		if _, err := Valider([]byte(js)); err == nil {
+			t.Errorf("Valider accepte à tort : %s", js)
+		}
+	}
+}

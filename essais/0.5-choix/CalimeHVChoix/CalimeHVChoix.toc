@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: CalimeHVChoix
+## Notes: Essai jetable : lecture d'un fichier de choix, sans réseau
+## Version: 0.5
+## SavedVariables: CalimeHVChoixDB
+
+Choices.lua
+Late.lua
+Main.lua

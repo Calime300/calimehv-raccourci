@@ -3,3 +3,5 @@ config.json
 jeton.txt
 etat.json
 __pycache__/
+build/
+testdata/demo/recu/

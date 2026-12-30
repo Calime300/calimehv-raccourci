@@ -1,0 +1,118 @@
+// Program window of CalimeHV. The window is a Wails v2 app with a static page (frontend/dist, plain HTML and
+// JavaScript). The logic lives in internal/appli; this file only connects the page to it.
+package main
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"log"
+	"os"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"calimehv-raccourci/internal/appli"
+	"calimehv-raccourci/internal/i18n"
+	"calimehv-raccourci/internal/serveur"
+)
+
+// frontendFiles holds the static page (HTML, CSS and JS: no npm, no external resource).
+//
+//go:embed frontend/dist
+var frontendFiles embed.FS
+
+// App is the object the page calls. Each method is a thin call to internal/appli.
+type App struct {
+	ctx context.Context
+	svc *appli.Service
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// notifier tells the page that the state changed (a step moved, the send ended).
+func (a *App) notifier() {
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "maj")
+	}
+}
+
+// Etat returns the state of the window.
+func (a *App) Etat() appli.Etat {
+	return a.svc.Etat()
+}
+
+// Rafraichir reads the settings, the game folder and the account again. It sends and writes nothing.
+func (a *App) Rafraichir() appli.Etat {
+	return a.svc.Rafraichir()
+}
+
+// ChoisirDossier asks for the game folder with the system dialog, then remembers it.
+func (a *App) ChoisirDossier() appli.Etat {
+	titre := i18n.Traduire("Choisis le dossier du jeu (celui qui contient WTF).", a.svc.Etat().Langue)
+	dossier, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: titre})
+	if err != nil || dossier == "" {
+		return a.svc.Etat()
+	}
+	return a.svc.ChoisirDossier(dossier)
+}
+
+// DefinirLangue changes the language of the window and remembers it.
+func (a *App) DefinirLangue(langue string) appli.Etat {
+	e, err := a.svc.DefinirLangue(langue)
+	if err != nil {
+		log.Printf("langue non enregistrée")
+	}
+	return e
+}
+
+// Envoyer starts one send after a click. boites are the boxes as shown; coches holds only the characters
+// whose checkbox changed.
+func (a *App) Envoyer(boites serveur.Boites, coches map[string]bool) appli.Etat {
+	_, e := a.svc.Envoyer(boites, coches, a.notifier)
+	return e
+}
+
+// CopierRapport copies the report (never the token) to the clipboard.
+func (a *App) CopierRapport() bool {
+	err := runtime.ClipboardSetText(a.ctx, a.svc.Rapport())
+	return err == nil
+}
+
+func main() {
+	exe, err := os.Executable()
+	if err != nil {
+		log.Fatal("chemin du programme introuvable")
+	}
+	config, err := appli.DossierConfig()
+	if err != nil {
+		log.Fatal("dossier de configuration introuvable")
+	}
+	page, err := fs.Sub(frontendFiles, "frontend/dist")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	app := &App{svc: appli.Nouveau(exe, config, langueSysteme())}
+	err = wails.Run(&options.App{
+		Title:     "CalimeHV",
+		Width:     900,
+		Height:    720,
+		MinWidth:  640,
+		MinHeight: 480,
+		AssetServer: &assetserver.Options{
+			Assets: page,
+		},
+		OnStartup: app.startup,
+		Bind: []interface{}{
+			app,
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

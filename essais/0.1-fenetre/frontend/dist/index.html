@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CalimeHV (essai)</title>
+  <style>
+    body { font-family: Segoe UI, system-ui, sans-serif; margin: 16px; color: #222; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    dt { font-weight: bold; margin-top: 8px; }
+    dd { margin: 2px 0 0 0; word-break: break-all; }
+    pre { background: #f4f4f4; padding: 8px; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>CalimeHV (essai)</h1>
+  <dl>
+    <dt>Système</dt>
+    <dd id="systeme">…</dd>
+    <dt>Architecture</dt>
+    <dd id="architecture">…</dd>
+    <dt>Version WebView</dt>
+    <dd id="webview">…</dd>
+    <dt>Chemin du programme (affichage seulement)</dt>
+    <dd id="chemin">…</dd>
+    <dt>Réglages lus dans le programme</dt>
+    <dd><pre id="reglages">…</pre></dd>
+  </dl>
+
+  <script>
+    // Fill the page with the details from the Go side (App.GetInfos).
+    // Text is set with textContent, never innerHTML.
+    function ecrire(id, texte) {
+      document.getElementById(id).textContent = texte;
+    }
+
+    async function afficherInfos() {
+      try {
+        const infos = await window.go.main.App.GetInfos();
+        ecrire("systeme", infos.systeme);
+        ecrire("architecture", infos.architecture);
+        ecrire("webview", infos.webview);
+        ecrire("chemin", infos.cheminExe);
+
+        if (infos.reglages) {
+          // Show the JSON indented; fall back to the raw text if it does not parse.
+          let texte = infos.reglages;
+          try {
+            texte = JSON.stringify(JSON.parse(infos.reglages), null, 2);
+          } catch (e) {
+            // Keep the raw text.
+          }
+          ecrire("reglages", texte);
+        } else {
+          ecrire("reglages", infos.messageReglages || "aucun bloc de réglages");
+        }
+      } catch (erreur) {
+        // Reached when the Wails bindings are not loaded.
+        ecrire("reglages", "Impossible de lire les informations : " + erreur);
+      }
+    }
+
+    afficherInfos();
+  </script>
+</body>
+</html>

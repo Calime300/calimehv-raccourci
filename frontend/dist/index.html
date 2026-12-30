@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>CalimeHV</title>
+  <style>
+    body { font-family: Segoe UI, system-ui, sans-serif; margin: 16px; color: #222; font-size: 14px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+    table { border-collapse: collapse; width: 100%; }
+    td { padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+    td.etat { white-space: nowrap; width: 90px; }
+    .attente { color: #777; }
+    .en_cours { color: #1b5fa8; font-weight: bold; }
+    .fait { color: #207a3a; }
+    .echec { color: #b00020; font-weight: bold; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { margin: 4px 0; }
+    li small { color: #555; display: block; margin-left: 22px; }
+    .message { padding: 8px; border-radius: 4px; background: #eef4fb; }
+    .message.erreur { background: #fdecee; color: #7a0014; }
+    .rechargement { padding: 8px; border-radius: 4px; background: #fff6d6; margin-top: 8px; }
+    footer { margin-top: 18px; display: flex; gap: 10px; align-items: center; }
+    button { padding: 6px 14px; font-size: 14px; }
+    button:disabled { opacity: 0.5; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CalimeHV</h1>
+    <label><span id="t-langue"></span>
+      <select id="langue">
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  </header>
+
+  <p id="message" class="message" role="status"></p>
+  <p id="rechargement" class="rechargement" hidden></p>
+
+  <h2 id="t-jeu"></h2>
+  <p>
+    <span id="t-dossier"></span> <strong id="dossier"></strong>
+    <button id="btn-choisir" type="button"></button>
+  </p>
+  <p id="dernier"></p>
+
+  <h2 id="t-etapes"></h2>
+  <table><tbody id="etapes"></tbody></table>
+
+  <div id="formulaire" hidden>
+  <h2 id="t-cases"></h2>
+  <ul id="boites"></ul>
+
+  <h2 id="t-personnages"></h2>
+  <ul id="personnages"></ul>
+  </div>
+
+  <footer>
+    <button id="btn-envoyer" type="button"></button>
+    <button id="btn-reessayer" type="button" hidden></button>
+    <button id="btn-rapport" type="button" hidden></button>
+    <span id="statut"></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
