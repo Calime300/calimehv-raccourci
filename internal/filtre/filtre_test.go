@@ -63,3 +63,16 @@ func TestPartiesDesCases(t *testing.T) {
 		t.Errorf("Parties = %q ; attendu %q", strings.Join(got, " "), attendu)
 	}
 }
+
+// The game's "boites" entries never leave the PC: the filtered table has only format and characters.
+func TestFiltrerNeGardePasLesCasesDuJeu(t *testing.T) {
+	valeurs, err := lua.Lire([]byte(`CalimeHVDB = { ["format"] = 1, ["personnages"] = {}, ` +
+		`["boites"] = { ["stock"] = { ["coche"] = true, ["date"] = 5 } } }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sortie := Filtrer(valeurs["CalimeHVDB"].(*lua.Table), map[string]bool{}, serveur.Boites{Stock: true})
+	if sortie.Get("boites") != nil {
+		t.Errorf("les cases du jeu sont sorties avec le fichier filtré")
+	}
+}

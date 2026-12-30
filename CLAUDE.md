@@ -16,4 +16,5 @@ membre, et installe ou met à jour l'addon CalimeHV.
 - Pas de Go sur le PC : compile et teste dans un conteneur `golang` (`build.sh <version>`). Sur un Mac :
   `build-mac.sh <version>`. La version donnée à la compilation doit être celle publiée sur le serveur.
 
-Les specs sont dans `../calimehv-specs/openspec/changes/raccourci/`.
+Les specs sont dans `../calimehv-specs/openspec/specs/` (`upload-launcher`, `upload-choices`) ; le Mac dans
+`../calimehv-specs/openspec/changes/raccourci-mac/`.

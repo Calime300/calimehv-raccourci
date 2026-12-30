@@ -27,11 +27,13 @@ const jetonTest = "jeton-de-test-0123456789"
 
 // fauxServeur answers like the server, in memory. It keeps what it receives.
 type fauxServeur struct {
-	mu        sync.Mutex
-	reglages  serveur.Reglages
-	echecPOST bool
-	requetes  []string
-	fichiers  map[string][]byte
+	mu          sync.Mutex
+	reglages    serveur.Reglages
+	echecPOST   bool
+	echecBoites bool // the boxes_datees call fails
+	datees      int  // boxes_datees calls accepted
+	requetes    []string
+	fichiers    map[string][]byte
 }
 
 func (f *fauxServeur) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -48,9 +50,19 @@ func (f *fauxServeur) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(f.reglages)
 	case r.Method == http.MethodPut && r.URL.Path == "/api/envoi/reglages":
 		var recu struct {
-			Personnages []serveur.Personnage `json:"personnages"`
+			Personnages  []serveur.Personnage          `json:"personnages"`
+			BoitesDatees map[string]serveur.BoiteDatee `json:"boites_datees"`
 		}
 		json.NewDecoder(r.Body).Decode(&recu)
+		if recu.BoitesDatees != nil {
+			if f.echecBoites {
+				w.WriteHeader(http.StatusInternalServerError)
+				w.Write([]byte(`{"error":"Panne simulée."}`))
+				return
+			}
+			f.datees++
+			f.appliquerBoites(recu.BoitesDatees)
+		}
 		for _, p := range recu.Personnages {
 			f.enregistrer(p)
 		}
@@ -83,6 +95,23 @@ func (f *fauxServeur) enregistrer(p serveur.Personnage) {
 		}
 	}
 	f.reglages.Personnages = append(f.reglages.Personnages, p)
+}
+
+// appliquerBoites keeps each box only when it is newer than the server's (on the same date, unchecked wins).
+func (f *fauxServeur) appliquerBoites(recues map[string]serveur.BoiteDatee) {
+	if f.reglages.BoitesDates == nil {
+		f.reglages.BoitesDates = map[string]int64{}
+	}
+	for _, nom := range nomsBoites {
+		b, ok := recues[nom]
+		if !ok {
+			continue
+		}
+		if date := f.reglages.DateBoite(nom); b.Date > date || (b.Date == date && !b.Coche) {
+			poserBoite(&f.reglages.Boites, nom, b.Coche)
+			f.reglages.BoitesDates[nom] = b.Date
+		}
+	}
 }
 
 // luaAlina and luaBruno are invented saved data of two characters.
@@ -134,6 +163,11 @@ func ecrire(t *testing.T, chemin, texte string) {
 }
 
 // hashDossier returns the hash of every file under dossier, by relative path.
+// fichierAddonAvec is fichierAddon with the game's boxes ("boites") added: boites is the Lua text of the entries.
+func fichierAddonAvec(choixBruno, boites string) string {
+	return strings.TrimSuffix(fichierAddon(choixBruno), "}\n") + "\t[\"boites\"] = { " + boites + " },\n}\n"
+}
+
 func hashDossier(t *testing.T, dossier string) map[string]string {
 	t.Helper()
 	res := map[string]string{}
@@ -385,5 +419,114 @@ func TestPreparerNeEcritRien(t *testing.T) {
 	}
 	if ap.Etapes[EtapeAddon] != EtatAttente || ap.Lignes[EtapeAddon] == "" {
 		t.Errorf("étape addon : état %q, ligne %q", ap.Etapes[EtapeAddon], ap.Lignes[EtapeAddon])
+	}
+}
+
+// Boxes chosen in the game that are newer than the server's are sent first, before the characters and the
+// addon data; the addon data is filtered with the merged boxes, and Choix.lua holds the server's values.
+func TestBoitesDuJeuPlusRecentesEnvoyeesEnPremier(t *testing.T) {
+	f := &fauxServeur{
+		reglages: serveur.Reglages{
+			Format:      1,
+			Boites:      serveur.Boites{Stock: false, Ventes: true},
+			BoitesDates: map[string]int64{"stock": 1767000100, "ventes": 1767000300},
+		},
+		fichiers: map[string][]byte{},
+	}
+	c := clientPour(t, f)
+	jeuDir := faireJeu(t)
+	ecrire(t, filepath.Join(jeuDir, "WTF", "Account", "COMPTE-TEST", "SavedVariables", "CalimeHV.lua"),
+		fichierAddonAvec("", `["stock"] = { ["coche"] = true, ["date"] = 1767000200 }, `+
+			`["ventes"] = { ["coche"] = false, ["date"] = 1767000050 }`))
+	options := Options{DossierJeu: jeuDir, DossierEtat: t.TempDir()}
+
+	if _, err := Executer(c, options); err != nil {
+		t.Fatalf("envoi : %v", err)
+	}
+	attendu := "GET /api/envoi/reglages|PUT /api/envoi/reglages|PUT /api/envoi/reglages|POST /api/envoi/addon"
+	if got := strings.Join(f.requetes, "|"); got != attendu {
+		t.Errorf("requêtes = %s ; attendu %s", got, attendu)
+	}
+	if f.datees != 1 || !f.reglages.Boites.Stock || f.reglages.DateBoite("stock") != 1767000200 {
+		t.Errorf("case du jeu non appliquée : %+v, envois %d", f.reglages, f.datees)
+	}
+	if !f.reglages.Boites.Ventes || f.reglages.DateBoite("ventes") != 1767000300 {
+		t.Errorf("une case plus ancienne du jeu a écrasé le serveur : %+v", f.reglages)
+	}
+	if !strings.Contains(string(f.fichiers["addon"]), `["sacs"]`) {
+		t.Errorf("l'envoi ne suit pas la case « stock » venue du jeu : %s", f.fichiers["addon"])
+	}
+
+	choixLua, err := os.ReadFile(filepath.Join(jeuDir, "Interface", "AddOns", "CalimeHV", "Choix.lua"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	valeurs, err := lua.Lire(choixLua)
+	if err != nil {
+		t.Fatalf("Choix.lua illisible : %v", err)
+	}
+	boites := valeurs["CalimeHVChoixProgramme"].(*lua.Table).Sous("boites")
+	if !boites.Sous("stock").Booleen("coche") || !boites.Sous("ventes").Booleen("coche") {
+		t.Errorf("Choix.lua : boîtes incorrectes : %s", choixLua)
+	}
+	if d, _ := boites.Sous("stock").Entier("date"); d != 1767000200 {
+		t.Errorf("Choix.lua : date de « stock » = %d", d)
+	}
+	if boites.Len() != 5 {
+		t.Errorf("Choix.lua : %d cases au lieu de 5", boites.Len())
+	}
+}
+
+// When the server refuses the boxes sent first, nothing else is sent and Choix.lua is not written.
+func TestBoitesDuJeuEchecNetRienDAutre(t *testing.T) {
+	f := &fauxServeur{
+		reglages:    serveur.Reglages{Format: 1, Boites: serveur.Boites{Stock: true}},
+		fichiers:    map[string][]byte{},
+		echecBoites: true,
+	}
+	c := clientPour(t, f)
+	jeuDir := faireJeu(t)
+	ecrire(t, filepath.Join(jeuDir, "WTF", "Account", "COMPTE-TEST", "SavedVariables", "CalimeHV.lua"),
+		fichierAddonAvec("", `["or"] = { ["coche"] = true, ["date"] = 1767000200 }`))
+	avant := hashDossier(t, filepath.Join(jeuDir, "Interface"))
+	dossierEtat := t.TempDir()
+
+	_, err := Executer(c, Options{DossierJeu: jeuDir, DossierEtat: dossierEtat})
+	if err == nil || !strings.Contains(err.Error(), "Cases non envoyées") {
+		t.Fatalf("erreur attendue (cases non envoyées), reçue : %v", err)
+	}
+	if got := strings.Join(f.requetes, "|"); got != "GET /api/envoi/reglages|PUT /api/envoi/reglages" {
+		t.Errorf("requêtes = %s ; rien d'autre ne devait partir", got)
+	}
+	if apres := hashDossier(t, filepath.Join(jeuDir, "Interface")); !mapsEgales(avant, apres) {
+		t.Errorf("Choix.lua a changé malgré l'échec")
+	}
+	if len(f.fichiers) != 0 {
+		t.Errorf("un fichier est parti malgré l'échec")
+	}
+}
+
+// Preview: the window shows the game's box when it is newer, and sends nothing.
+func TestPreparerMontreLesCasesFusionnees(t *testing.T) {
+	f := &fauxServeur{
+		reglages: serveur.Reglages{
+			Format:      1,
+			Boites:      serveur.Boites{Stock: false},
+			BoitesDates: map[string]int64{"stock": 100},
+		},
+		fichiers: map[string][]byte{},
+	}
+	jeuDir := faireJeu(t)
+	ecrire(t, filepath.Join(jeuDir, "WTF", "Account", "COMPTE-TEST", "SavedVariables", "CalimeHV.lua"),
+		fichierAddonAvec("", `["stock"] = { ["coche"] = true, ["date"] = 200 }`))
+	ap, err := Preparer(clientPour(t, f), Options{DossierJeu: jeuDir, DossierEtat: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Preparer : %v", err)
+	}
+	if !ap.Boites.Stock {
+		t.Errorf("la case « stock » du jeu (plus récente) n'est pas montrée")
+	}
+	if got := strings.Join(f.requetes, "|"); got != "GET /api/envoi/reglages" {
+		t.Errorf("requêtes = %s ; la lecture seule ne doit rien envoyer", got)
 	}
 }

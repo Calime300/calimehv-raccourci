@@ -165,3 +165,47 @@ func TestGenreInconnu(t *testing.T) {
 		t.Errorf("une requête a été envoyée")
 	}
 }
+
+// The settings give the date of each box's last choice; a missing field means 0 (never chosen).
+func TestReglagesLitLesDatesDesCases(t *testing.T) {
+	c, _ := serveurFaux(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"format":1,"boites":{"or":true},"boites_dates":{"or":7}}`))
+	})
+	r, err := c.Reglages()
+	if err != nil {
+		t.Fatalf("Reglages : %v", err)
+	}
+	if r.DateBoite("or") != 7 || r.DateBoite("stock") != 0 {
+		t.Errorf("dates des cases mal lues : or=%d stock=%d", r.DateBoite("or"), r.DateBoite("stock"))
+	}
+	var vide Reglages
+	if vide.DateBoite("scans") != 0 {
+		t.Errorf("sans dates, la date doit être 0")
+	}
+}
+
+// EnvoyerBoitesDatees sends the key boites_datees with the coche and date of each box.
+func TestEnvoyerBoitesDateesEnvoieLeBonCorps(t *testing.T) {
+	c, _ := serveurFaux(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			t.Errorf("méthode = %s ; attendu PUT", r.Method)
+		}
+		var recu struct {
+			Boites map[string]BoiteDatee `json:"boites_datees"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&recu); err != nil {
+			t.Fatalf("corps illisible : %v", err)
+		}
+		if got := recu.Boites["stock"]; !got.Coche || got.Date != 5 || len(recu.Boites) != 1 {
+			t.Errorf("boites_datees reçues = %+v", recu.Boites)
+		}
+		w.Write([]byte(`{"format":1,"boites_dates":{"stock":5}}`))
+	})
+	rep, err := c.EnvoyerBoitesDatees(map[string]BoiteDatee{"stock": {Coche: true, Date: 5}})
+	if err != nil {
+		t.Fatalf("EnvoyerBoitesDatees : %v", err)
+	}
+	if rep.DateBoite("stock") != 5 {
+		t.Errorf("réponse sans la date envoyée : %+v", rep.BoitesDates)
+	}
+}

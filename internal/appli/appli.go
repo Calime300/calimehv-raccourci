@@ -124,8 +124,9 @@ type Service struct {
 	prefs        Prefs
 	lu           bool
 	apercu       envoi.Apercu
-	acces        string // kept to hide it from the report; never shown
-	dossier      string // game folder found or chosen; never shown in the report
+	jeuBoites    map[string]choix.Choix // boxes chosen in the game, merged with the server's when shown
+	acces        string                 // kept to hide it from the report; never shown
+	dossier      string                 // game folder found or chosen; never shown in the report
 	etapes       map[string]string
 	lignes       map[string]string
 	occupe       bool
@@ -198,6 +199,7 @@ func (s *Service) Rafraichir() Etat {
 	s.maj.message = ""
 	s.maj.versions = serveur.Versions{}
 	s.comptes = nil
+	s.jeuBoites = nil
 
 	r, err := reglages.Charger(s.config, s.exe)
 	if err != nil {
@@ -224,6 +226,7 @@ func (s *Service) Rafraichir() Etat {
 	}
 	ap, err := envoi.Preparer(c, envoi.Options{DossierJeu: s.dossier, DossierEtat: s.config, CompteChoisi: s.prefs.Compte})
 	s.apercu = ap
+	s.jeuBoites = ap.BoitesJeu
 	s.etapes = ap.Etapes
 	s.lignes = ap.Lignes
 	if err != nil {
@@ -536,7 +539,7 @@ func (s *Service) etatLocked() Etat {
 	}
 	if s.reglagesOK {
 		e.ReglagesLus = true
-		e.Boites = s.reglages.Boites
+		e.Boites = envoi.BoitesVus(s.reglages, s.jeuBoites)
 		for _, p := range s.reglages.Personnages {
 			e.Personnages = append(e.Personnages, PersonneVue{
 				Cle: choix.Cle(p.Royaume, p.Nom), Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche,
