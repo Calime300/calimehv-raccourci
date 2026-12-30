@@ -1,5 +1,6 @@
 // Program window of CalimeHV. The window is a Wails v2 app with a static page (frontend/dist, plain HTML and
-// JavaScript). The logic lives in internal/appli; this file only connects the page to it.
+// JavaScript). The logic lives in internal/appli; this file only connects the page to it. The data is sent by a
+// click on « Envoyer », or by itself while the window is open and the automatic send is on (a /reload or logout).
 package main
 
 import (
@@ -35,6 +36,9 @@ type App struct {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	// While the window is open, a rewrite of the game's saved files sends the data by itself (see
+	// internal/appli/surveillance.go). Started once; it stops when the program closes.
+	go a.svc.Surveiller(a.notifier)
 }
 
 // notifier tells the page that the state changed (a step moved, the send ended).
@@ -82,6 +86,11 @@ func (a *App) DefinirLangue(langue string) appli.Etat {
 func (a *App) Envoyer() appli.Etat {
 	_, e := a.svc.Envoyer(a.notifier)
 	return e
+}
+
+// ChangerEnvoiAuto turns the automatic send on or off (a choice of this PC, remembered). Nothing is sent by it.
+func (a *App) ChangerEnvoiAuto(actif bool) appli.Etat {
+	return a.svc.ChangerEnvoiAuto(actif)
 }
 
 // ActualiserReglages reads the boxes and characters again (focus, every 30 s). Nothing is written.

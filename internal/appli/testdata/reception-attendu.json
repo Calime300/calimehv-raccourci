@@ -17,5 +17,5 @@
 		"scans": "tes scans ne sont plus envoyés. Les prix déjà reçus restent : ils sont partagés avec la guilde."
 	},
 	"personnage_decoche": "Si tu décoches un personnage, ce que le site a reçu de lui est effacé, et seul son nom est encore envoyé.",
-	"personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), relance le programme et clique sur « Envoyer » pour mettre la liste à jour."
+	"personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), la liste se met à jour toute seule si le programme est ouvert et l’envoi automatique coché ; sinon, relance le programme et clique sur « Envoyer »."
 }

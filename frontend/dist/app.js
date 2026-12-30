@@ -22,7 +22,7 @@ var RECEPTION = {
     "scans": "tes scans ne sont plus envoyés. Les prix déjà reçus restent : ils sont partagés avec la guilde."
   },
   "personnage_decoche": "Si tu décoches un personnage, ce que le site a reçu de lui est effacé, et seul son nom est encore envoyé.",
-  "personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), relance le programme et clique sur « Envoyer » pour mettre la liste à jour."
+  "personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), la liste se met à jour toute seule si le programme est ouvert et l’envoi automatique coché ; sinon, relance le programme et clique sur « Envoyer »."
 };
 // RECEPTION-FIN
 
@@ -39,7 +39,7 @@ var RECEPTION_EN = {
     scans: "your scans are no longer sent. Prices already received stay: they are shared with the guild."
   },
   personnage_decoche: "If you uncheck a character, what the site received from it is erased, and only its name is still sent.",
-  personnages_avertissement: "Only characters already logged in with the CalimeHV addon appear here. After logging in a new one (then /reload or log out), restart the program and click “Send” to update the list."
+  personnages_avertissement: "Only characters already logged in with the CalimeHV addon appear here. After logging in a new one (then /reload or log out), the list updates by itself if the program is open and automatic sending is on; otherwise restart the program and click “Send”."
 };
 
 (function () {
@@ -53,9 +53,11 @@ var RECEPTION_EN = {
       dernier: "Dernier envoi réussi :", jamais: "jamais", version: "Version :",
       comptes: "Plusieurs dossiers de compte dans le jeu : clique sur le tien.",
       cases: "Ce qui est envoyé",
-      casesNote: "Chaque clic est enregistré tout de suite sur le serveur, comme sur le site. Rien ne part du jeu avant « Envoyer ».",
+      casesNote: "Chaque clic est enregistré tout de suite sur le serveur, comme sur le site. Rien ne part du jeu avant « Envoyer » ou, si l'envoi automatique est coché et le programme ouvert, avant le prochain /reload ou la prochaine déconnexion.",
+      envoiAuto: "Envoyer automatiquement",
+      envoiAutoLigne: "Quand le programme est ouvert, chaque /reload ou déconnexion envoie tes données tout seul.",
       personnages: "Personnages à envoyer",
-      pasDePersonnages: "Pas encore de personnages. Connecte un personnage avec l’addon, puis clique sur « Envoyer ».",
+      pasDePersonnages: "Pas encore de personnages. Connecte un personnage avec l’addon, puis clique sur « Envoyer » (ou fais /reload : l'envoi automatique le fait s'il est coché).",
       maj: "Mises à jour", majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
       majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.", majAddonNouv: "Addon CalimeHV : mise à jour disponible.",
       majAddonInstaller: "Installer l'addon", majAddonMettre: "Mettre à jour l'addon",
@@ -64,7 +66,7 @@ var RECEPTION_EN = {
       majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
       etapes: "Détail de l'envoi", envoyer: "Envoyer", envoiEnCours: "Envoi en cours…", rapport: "Copier le rapport",
       reessayer: "Réessayer", rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
-      pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer ».",
+      pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer » (si l'envoi automatique est coché, /reload ou déconnexion envoie tout seul).",
       pasLu: "Lecture impossible pour l'instant : voir le message ci-dessus.",
       attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec", majInconnue: "version inconnue",
       statutAttente: "Prêt à envoyer", statutEnCours: "Envoi en cours", statutFait: "Envoi réussi",
@@ -76,9 +78,11 @@ var RECEPTION_EN = {
       dernier: "Last successful send:", jamais: "never", version: "Version:",
       comptes: "Several account folders in the game: click yours.",
       cases: "What is sent",
-      casesNote: "Each click is saved on the server at once, as on the site. Nothing leaves the game before “Send”.",
+      casesNote: "Each click is saved on the server at once, as on the site. Nothing leaves the game before “Send” or, if automatic sending is on and the program is open, before the next /reload or log out.",
+      envoiAuto: "Send automatically",
+      envoiAutoLigne: "While the program is open, each /reload or log out sends your data by itself.",
       personnages: "Characters to send",
-      pasDePersonnages: "No characters yet. Log in a character with the addon, then click “Send”.",
+      pasDePersonnages: "No characters yet. Log in a character with the addon, then click “Send” (or type /reload: automatic sending does it if it is on).",
       maj: "Updates", majProgNouv: "Newer program version:", majProgBtn: "Update the program",
       majAddonAbsent: "CalimeHV (addon): not installed in the game.", majAddonNouv: "CalimeHV addon: an update is available.",
       majAddonInstaller: "Install the addon", majAddonMettre: "Update the addon",
@@ -87,7 +91,7 @@ var RECEPTION_EN = {
       majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
       etapes: "Send details", envoyer: "Send", envoiEnCours: "Sending…", rapport: "Copy the report",
       reessayer: "Try again", rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
-      pretLu: "Tick what you want to send, then click “Send”.",
+      pretLu: "Tick what you want to send, then click “Send” (if automatic sending is on, /reload or log out sends by itself).",
       pasLu: "Cannot read for now: see the message above.",
       attente: "waiting", en_cours: "running", fait: "done", echec: "failed", majInconnue: "unknown version",
       statutAttente: "Ready to send", statutEnCours: "Sending", statutFait: "Send successful",
@@ -123,6 +127,8 @@ var RECEPTION_EN = {
     el("t-jeu").textContent = t("jeu");
     el("t-dossier").textContent = t("dossier");
     el("btn-choisir").textContent = t("choisir");
+    el("t-envoi-auto").textContent = t("envoiAuto");
+    el("t-envoi-auto-ligne").textContent = t("envoiAutoLigne");
     el("t-cases").textContent = t("cases");
     el("t-cases-note").textContent = t("casesNote");
     el("t-personnages").textContent = t("personnages");
@@ -160,6 +166,7 @@ var RECEPTION_EN = {
     el("btn-choisir").disabled = e.occupe;
     el("langue").disabled = e.occupe;
     el("btn-rapport").hidden = !e.erreur;
+    el("envoi-auto").checked = !!e.envoiAuto;
     el("btn-reessayer").hidden = e.lu || e.occupe;
     el("statut").textContent = e.lu ? t("pretLu") : t("pasLu");
 
@@ -425,6 +432,9 @@ var RECEPTION_EN = {
     });
     el("btn-choisir").addEventListener("click", function () {
       api().ChoisirDossier().then(afficher);
+    });
+    el("envoi-auto").addEventListener("change", function () {
+      api().ChangerEnvoiAuto(el("envoi-auto").checked).then(afficher);
     });
     el("btn-envoyer").addEventListener("click", function () {
       el("btn-envoyer").disabled = true;

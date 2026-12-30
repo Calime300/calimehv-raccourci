@@ -102,6 +102,8 @@ var (
 			"Several account folders: pick yours in the list."},
 		{"Choisis un dossier de la liste.", "Choose a folder from the list."},
 		{"Impossible de mémoriser le compte choisi.", "Cannot remember the chosen account."},
+		{"Impossible de mémoriser le réglage de l'envoi automatique.",
+			"Cannot remember the automatic send setting."},
 
 		// The send (internal/envoi)
 		{"Réglages reçus du serveur.", "Settings received from the server."},

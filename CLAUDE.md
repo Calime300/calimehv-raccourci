@@ -6,8 +6,10 @@ membre, et installe ou met à jour l'addon CalimeHV.
 - Réponds en français, avec des mots simples. Code commenté en anglais, interface en français et en anglais.
 - Ne committe que si on te le demande.
 - Ce dépôt sera public : aucune adresse de serveur, clé ou donnée personnelle (exemples inventés seulement).
-- Aucune donnée du jeu ne part et rien n'est écrit dans le jeu avant un clic (« Envoyer », installer l'addon). Une
-  case ou un personnage cliqué est un réglage : il est enregistré tout de suite, comme sur le site.
+- Les données du jeu partent au clic sur « Envoyer », ou seules quand, programme ouvert, le jeu réécrit ses fichiers
+  (`/reload`, déconnexion). Le lancement n'envoie rien. Une case ou un personnage cliqué est un réglage : il est
+  enregistré tout de suite, comme sur le site.
+- Rien n'est écrit dans le jeu avant un clic (installer l'addon).
 - Le dossier du jeu n'est écrit que dans celui de l'addon CalimeHV, à l'installation ou à la mise à jour, après un clic.
 - L'identité du membre est son compte Battle.net, porté par l'accès du programme : ne compare pas les noms de
   personnages avec Battle.net (il ne donne que le prénom).

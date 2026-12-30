@@ -1,7 +1,9 @@
 // Package appli holds what the program window shows and does, without the window itself (so it can be tested).
 // The window (main package) only calls these methods and shows the state they return.
 //
-// Nothing here writes into the game folder or sends anything, except Envoyer, which is started by a click.
+// Nothing here writes into the game folder. Data is sent only by Envoyer (started by a click) and by the automatic
+// send (surveillance.go): while the program is open, a rewrite of the game's saved files (/reload, logout) sends
+// by itself, when the member keeps that choice on. Starting the program sends nothing.
 package appli
 
 import (
@@ -76,6 +78,8 @@ type Prefs struct {
 	Langue     string `json:"langue"`
 	DossierJeu string `json:"dossier_jeu"`
 	Compte     string `json:"compte"` // the game account folder the member chose ("" when none)
+	// EnvoiAuto is the automatic send (see surveillance.go). nil (no saved choice) means on.
+	EnvoiAuto *bool `json:"envoi_auto,omitempty"`
 }
 
 // PersonneVue is one character line of the window.
@@ -111,6 +115,7 @@ type Etat struct {
 	CompteChoisi  string         `json:"compteChoisi"` // the account folder in use ("" when none chosen yet)
 	Etapes        []EtapeVue     `json:"etapes"`
 	MiseAJour     MiseAJourVue   `json:"miseAJour"`
+	EnvoiAuto     bool           `json:"envoiAuto"` // automatic send on: a /reload or logout sends while the program is open
 }
 
 // Service keeps the state of the window between two calls.
@@ -133,6 +138,9 @@ type Service struct {
 	rapport []string
 	dernier int64
 	comptes []string // account folder names the member may pick from
+
+	// Automatic send: the state kept between two checks of the game's saved files (see surveillance.go).
+	surveillance surveillance
 
 	// Boxes and characters: what the server has, read again on focus and every 30 s. A click is saved at once.
 	client          *serveur.Client // kept from the last read; nil before the first one
@@ -529,6 +537,7 @@ func (s *Service) etatLocked() Etat {
 		Message:       s.t(s.message),
 		Comptes:       s.comptes,
 		CompteChoisi:  s.prefs.Compte,
+		EnvoiAuto:     s.envoiAutoLocked(),
 	}
 	if s.reglagesOK {
 		e.ReglagesLus = true

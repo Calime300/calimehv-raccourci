@@ -50,6 +50,12 @@
     .avis.erreur { border-color: #7a2a2a; background: #2c1010; color: #ffb4a8; }
     .message:empty { display: none; }
 
+    /* Automatic send: a highlighted block above the boxes. */
+    .envoi-auto { background: linear-gradient(#2b2214, var(--panel) 90px); }
+    .envoi-auto .auto-case { display: flex; gap: 12px; align-items: center; cursor: pointer; font-size: 17px; font-weight: 700; color: #ffe6a8; }
+    .envoi-auto input { width: 22px; height: 22px; accent-color: var(--gold); flex: none; }
+    .envoi-auto .note { margin: 6px 0 0 34px; }
+
     .cases li { padding: 10px 0; border-top: 1px solid var(--line); }
     .cases li:first-child { border-top: 0; padding-top: 2px; }
     .cases label, .persos label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
@@ -173,6 +179,12 @@
         <p class="note" id="t-comptes"></p>
         <div class="ligne" id="liste-comptes"></div>
       </div>
+    </section>
+
+    <!-- Local choice of this PC (not a server setting). Always shown, even when the settings could not be read. -->
+    <section class="carte attention envoi-auto" id="carte-envoi-auto">
+      <label class="auto-case"><input type="checkbox" id="envoi-auto"> <span id="t-envoi-auto"></span></label>
+      <p class="note" id="t-envoi-auto-ligne"></p>
     </section>
 
     <section class="carte" id="carte-cases" hidden>

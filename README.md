@@ -14,6 +14,11 @@ lit et montre, sans rien écrire ni envoyer.
   est renvoyé au prochain envoi. Ne relance pas un ancien exe : il reprendrait la main.
 - **Envoyer** : envoie les données du jeu. L'addon recueille tout ; le programme et le site choisissent ce qui part.
   Envoyer n'écrit rien dans le jeu.
+- **Envoyer automatiquement** (case en haut de la fenêtre, cochée par défaut) : tant que le programme est ouvert, un
+  `/reload` ou une déconnexion en jeu, qui réécrit les fichiers du jeu, envoie les données tout seul. Le programme
+  ne fait que lire la date et la taille des fichiers (toutes les 2 secondes) et n'écrit rien dans le jeu. Le lancer
+  n'envoie rien ; un changement déjà présent au lancement n'est pas envoyé. Un envoi raté n'est pas refait en boucle :
+  le prochain `/reload` ou « Envoyer » recommence. Case décochée : rien ne part sans « Envoyer ». Le choix reste sur ce PC.
 - **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
   taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
