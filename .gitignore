@@ -1,0 +1,5 @@
+# Local files written by envoyer.py (never commit them)
+config.json
+jeton.txt
+etat.json
+__pycache__/
