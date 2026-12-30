@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"calimehv-raccourci/internal/bloc"
+	"calimehv-raccourci/internal/envoi"
 	"calimehv-raccourci/internal/fichier"
 	"calimehv-raccourci/internal/serveur"
 )
@@ -59,34 +60,54 @@ func Valider(js []byte) (Reglages, error) {
 	return r, nil
 }
 
-// Charger returns the settings. The copy in dossier is used when it exists. On first run the block at the end
-// of exe is copied to dossier (mode 0600) and used.
+// Charger returns the settings. The copy in dossier is used, unless the block at the end of exe carries another
+// access: the program was then downloaded again (other server, access revoked), and its block replaces the copy.
+// The record of the past sends goes with the old copy, so that everything is sent again. An update of the program
+// carries the current settings, so it changes nothing here.
 func Charger(dossier, exe string) (Reglages, error) {
 	chemin := filepath.Join(dossier, NomFichier)
+	var copie *Reglages
 	donnees, err := os.ReadFile(chemin)
-	if err == nil {
-		return Valider(donnees)
-	}
-	if !errors.Is(err, fs.ErrNotExist) {
+	switch {
+	case err == nil:
+		r, err := Valider(donnees)
+		if err != nil {
+			return Reglages{}, err
+		}
+		copie = &r
+	case !errors.Is(err, fs.ErrNotExist):
 		return Reglages{}, errors.New("Le fichier de réglages est illisible.")
 	}
 
-	js, err := bloc.Read(exe)
-	if errors.Is(err, bloc.ErrAucunBloc) {
-		return Reglages{}, errors.New("Ce programme n'a pas de réglages. Demande un programme préparé au responsable.")
+	r, js, err := lireDuProgramme(exe)
+	if copie != nil && (err != nil || r.Acces == copie.Acces) {
+		return *copie, nil
 	}
-	if err != nil {
-		return Reglages{}, fmt.Errorf("Réglages du programme illisibles : %v", err)
-	}
-	r, err := Valider(js)
 	if err != nil {
 		return Reglages{}, err
 	}
 	if err := os.MkdirAll(dossier, 0o700); err != nil {
 		return Reglages{}, errors.New("Impossible de créer le dossier de configuration.")
 	}
+	// Before the new copy: if this fails, the next launch tries again.
+	if err := os.Remove(filepath.Join(dossier, envoi.NomEtat)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Reglages{}, errors.New("Impossible d'effacer la trace des anciens envois.")
+	}
 	if err := fichier.EcrireAtomique(chemin, append(append([]byte{}, js...), '\n'), 0o600); err != nil {
 		return Reglages{}, errors.New("Impossible d'écrire la copie des réglages.")
 	}
 	return r, nil
+}
+
+// lireDuProgramme reads and checks the settings block at the end of exe.
+func lireDuProgramme(exe string) (Reglages, []byte, error) {
+	js, err := bloc.Read(exe)
+	if errors.Is(err, bloc.ErrAucunBloc) {
+		return Reglages{}, nil, errors.New("Ce programme n'a pas de réglages. Demande un programme préparé au responsable.")
+	}
+	if err != nil {
+		return Reglages{}, nil, fmt.Errorf("Réglages du programme illisibles : %v", err)
+	}
+	r, err := Valider(js)
+	return r, js, err
 }
