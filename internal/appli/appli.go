@@ -252,8 +252,9 @@ func (s *Service) Rafraichir() Etat {
 // It returns "" when none is found. Nothing is written.
 func (s *Service) trouverDossier() string {
 	if s.prefs.DossierJeu != "" {
-		if _, err := jeu.ChercherDossier([]string{s.prefs.DossierJeu}); err == nil {
-			return s.prefs.DossierJeu
+		// A folder remembered by an older version may be another version of the game: it is checked again.
+		if trouve, err := jeu.ChercherDossier([]string{s.prefs.DossierJeu}); err == nil {
+			return trouve
 		}
 	}
 	trouve, err := jeu.ChercherDossier(jeu.CheminsParDefaut())
@@ -294,12 +295,13 @@ func (s *Service) ChoisirCompte(nom string) Etat {
 	return s.Rafraichir()
 }
 
-// ChoisirDossier remembers the folder the member picked (the one that holds WTF, or its parent) and reads again.
+// ChoisirDossier remembers the folder the member picked (_forever_, or the World of Warcraft folder holding it) and
+// reads again. Another version of the game is refused.
 func (s *Service) ChoisirDossier(chemin string) Etat {
 	trouve, err := jeu.ChercherDossier([]string{chemin})
 	if err != nil {
 		s.mu.Lock()
-		s.message = "Choisis le dossier du jeu (celui qui contient WTF)."
+		s.message = "Choisis le dossier _forever_ de World of Warcraft, pas celui d'une autre version du jeu."
 		s.erreur = true
 		e := s.etatLocked()
 		s.mu.Unlock()

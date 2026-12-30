@@ -33,6 +33,25 @@ func TestChercherDossier(t *testing.T) {
 	}
 }
 
+// Another version of the game next to Forever (and sorted before it) is never taken, even when it is the only one.
+func TestChercherDossierSeulementForever(t *testing.T) {
+	tmp := t.TempDir()
+	wow := filepath.Join(tmp, "World of Warcraft")
+	dossiers(t, wow, filepath.Join("_classic_", "WTF"))
+	for _, choisi := range []string{tmp, wow, filepath.Join(wow, "_classic_")} {
+		if trouve, err := ChercherDossier([]string{choisi}); err == nil {
+			t.Errorf("%q accepté ; aucun dossier Forever ici", trouve)
+		}
+	}
+	dossiers(t, wow, filepath.Join("_forever_", "WTF"))
+	want := filepath.Join(wow, "_forever_")
+	for _, choisi := range []string{tmp, wow, want} {
+		if trouve, err := ChercherDossier([]string{choisi}); err != nil || trouve != want {
+			t.Errorf("depuis %q : %q, %v ; attendu %q", choisi, trouve, err, want)
+		}
+	}
+}
+
 // jeuAvec makes a game folder whose WTF\Account holds the given account folders (invented names).
 func jeuAvec(t *testing.T, comptes ...string) string {
 	t.Helper()

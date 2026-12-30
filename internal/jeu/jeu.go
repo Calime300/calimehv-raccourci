@@ -20,7 +20,11 @@ func CheminsParDefaut() []string {
 	}
 }
 
-// ChercherDossier looks for the game folder (the one that holds WTF) in the given folders.
+// NomDossierForever is the only game folder accepted: World of Warcraft also holds other versions of the game
+// (_classic_, _retail_...), which have their own WTF and must never be read or written.
+const NomDossierForever = "_forever_"
+
+// ChercherDossier looks for the game folder (_forever_, holding WTF) in the given folders.
 // It checks each folder, the World of Warcraft folder inside it, and the folders inside that one.
 func ChercherDossier(racines []string) (string, error) {
 	for _, racine := range racines {
@@ -33,7 +37,7 @@ func ChercherDossier(racines []string) (string, error) {
 			}
 		}
 	}
-	return "", errors.New("Dossier du jeu introuvable. Le programme ne sait pas le trouver tout seul.")
+	return "", errors.New("Dossier _forever_ du jeu introuvable. Lance le jeu une fois, ou choisis le dossier à la main.")
 }
 
 func candidats(racine string) []string {
@@ -55,6 +59,9 @@ func candidats(racine string) []string {
 }
 
 func estDossierJeu(dossier string) bool {
+	if !strings.EqualFold(filepath.Base(dossier), NomDossierForever) {
+		return false
+	}
 	info, err := os.Stat(filepath.Join(dossier, "WTF"))
 	return err == nil && info.IsDir()
 }

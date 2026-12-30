@@ -56,7 +56,7 @@ func (a *App) Rafraichir() appli.Etat {
 
 // ChoisirDossier asks for the game folder with the system dialog, then remembers it.
 func (a *App) ChoisirDossier() appli.Etat {
-	titre := i18n.Traduire("Choisis le dossier du jeu (celui qui contient WTF).", a.svc.Etat().Langue)
+	titre := i18n.Traduire("Choisis le dossier _forever_ de World of Warcraft.", a.svc.Etat().Langue)
 	dossier, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: titre})
 	if err != nil || dossier == "" {
 		return a.svc.Etat()

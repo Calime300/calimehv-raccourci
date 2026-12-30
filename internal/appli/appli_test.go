@@ -45,7 +45,7 @@ func faireConfig(t *testing.T, adresse string) string {
 // faireJeu writes an invented game folder with one account.
 func faireJeu(t *testing.T) string {
 	t.Helper()
-	jeu := t.TempDir()
+	jeu := filepath.Join(t.TempDir(), "_forever_")
 	compte := filepath.Join(jeu, "WTF", "Account", "COMPTE-TEST")
 	if err := os.MkdirAll(filepath.Join(compte, "SavedVariables"), 0o755); err != nil {
 		t.Fatal(err)

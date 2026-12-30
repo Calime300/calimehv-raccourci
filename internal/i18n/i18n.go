@@ -95,8 +95,7 @@ var (
 			"{}: the file changed while it was read (the game may be writing to it). Try again in a moment."},
 
 		// Game folder and account (internal/jeu)
-		{"Dossier du jeu introuvable. Le programme ne sait pas le trouver tout seul.",
-			"Game folder not found. The program cannot find it by itself."},
+		{"Dossier _forever_ du jeu introuvable. Lance le jeu une fois, ou choisis le dossier à la main.", "The game's _forever_ folder was not found. Start the game once, or choose the folder yourself."},
 		{"Dossier WTF\\Account introuvable dans le dossier du jeu.", "WTF\\Account folder not found in the game folder."},
 		{"Aucun dossier de compte dans WTF\\Account.", "No account folder in WTF\\Account."},
 		{"Plusieurs dossiers de compte : choisis le tien dans la liste.",
@@ -157,7 +156,9 @@ var (
 
 		// Window messages (internal/appli)
 		{"Dossier du jeu choisi.", "Game folder chosen."},
-		{"Choisis le dossier du jeu (celui qui contient WTF).", "Choose the game folder (the one that contains WTF)."},
+		{"Choisis le dossier _forever_ de World of Warcraft.", "Choose the _forever_ folder of World of Warcraft."},
+		{"Choisis le dossier _forever_ de World of Warcraft, pas celui d'une autre version du jeu.",
+			"Choose the _forever_ folder of World of Warcraft, not another version of the game."},
 		{"Aucun dossier choisi.", "No folder chosen."},
 		{"Envoi déjà en cours.", "A send is already running."},
 		{"Le dossier du jeu n'est pas encore connu.", "The game folder is not known yet."},

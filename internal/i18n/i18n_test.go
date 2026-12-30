@@ -6,7 +6,7 @@ import (
 )
 
 func TestTraduireFrancaisInchange(t *testing.T) {
-	texte := "Dossier du jeu introuvable. Le programme ne sait pas le trouver tout seul."
+	texte := "Dossier _forever_ du jeu introuvable. Lance le jeu une fois, ou choisis le dossier à la main."
 	if got := Traduire(texte, FR); got != texte {
 		t.Errorf("fr : %q", got)
 	}
