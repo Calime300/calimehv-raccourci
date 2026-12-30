@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"calimehv-raccourci/internal/choix"
 	"calimehv-raccourci/internal/envoi"
 	"calimehv-raccourci/internal/fichier"
 	"calimehv-raccourci/internal/i18n"
@@ -104,8 +105,9 @@ type Etat struct {
 	Erreur        bool           `json:"erreur"`  // the last step failed
 	Rechargement  bool           `json:"rechargement"`
 	DernierEnvoi  int64          `json:"dernierEnvoi"`
-	Boites        serveur.Boites `json:"boites"`
-	Personnages   []PersonneVue  `json:"personnages"`
+	ReglagesLus   bool           `json:"reglagesLus"`  // boxes and characters were read from the server
+	Boites        serveur.Boites `json:"boites"`       // the server's boxes (changed at once on each click)
+	Personnages   []PersonneVue  `json:"personnages"`  // the server's characters (same list as the site)
 	Comptes       []string       `json:"comptes"`      // account folders to pick from (when the member must choose)
 	CompteChoisi  string         `json:"compteChoisi"` // the account folder in use ("" when none chosen yet)
 	Etapes        []EtapeVue     `json:"etapes"`
@@ -133,6 +135,13 @@ type Service struct {
 	rapport      []string
 	dernier      int64
 	comptes      []string // account folder names the member may pick from
+
+	// Boxes and characters: what the server has, read again on focus and every 30 s. A click is saved at once.
+	client          *serveur.Client // kept from the last read; nil before the first one
+	reglages        serveur.Reglages
+	reglagesOK      bool
+	enregistrements int // saves running now: a refresh started before or during one is dropped
+	versionRegl     int // changes of the settings so far: a refresh that sees a change is dropped
 }
 
 // DossierConfig returns the config folder: the environment variable when set, else the user's folder.
@@ -205,6 +214,8 @@ func (s *Service) Rafraichir() Etat {
 	}
 
 	s.lireMisesAJour(c)
+	s.client = c
+	s.acces = r.Acces
 
 	s.dossier = s.trouverDossier()
 	if s.dossier == "" {
@@ -234,6 +245,7 @@ func (s *Service) Rafraichir() Etat {
 		return s.etatLocked()
 	}
 	s.lu = true
+	s.appliquerReglages(ap.Serveur)
 	s.dernier = ap.DernierEnvoi
 	s.message = "Réglages du programme et dossier du jeu lus. Rien n'a été écrit ni envoyé."
 	return s.etatLocked()
@@ -311,10 +323,10 @@ func (s *Service) ChoisirDossier(chemin string) Etat {
 	return s.Rafraichir()
 }
 
-// Envoyer starts one send in the background after a click. boites and coches are the window's values; a
-// character is listed only when its checkbox changed. notifier is called at each change of state. It returns
+// Envoyer starts one send in the background after a click. Only the game data is sent: the boxes and characters
+// were already saved at each click. notifier is called at each change of state. It returns
 // false (and a message) when a send is already running or the game folder is not known.
-func (s *Service) Envoyer(boites serveur.Boites, coches map[string]bool, notifier func()) (bool, Etat) {
+func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 	s.mu.Lock()
 	if s.occupe {
 		s.message = "Envoi déjà en cours."
@@ -340,7 +352,7 @@ func (s *Service) Envoyer(boites serveur.Boites, coches map[string]bool, notifie
 	s.mu.Unlock()
 
 	go func() {
-		rap, err := s.executer(boites, coches, dossier, config, acces, compte, notifier)
+		rap, err := s.executer(dossier, config, acces, compte, notifier)
 		s.mu.Lock()
 		s.occupe = false
 		s.rapport = rap.Lignes
@@ -354,13 +366,127 @@ func (s *Service) Envoyer(boites serveur.Boites, coches map[string]bool, notifie
 		}
 		s.mu.Unlock()
 		notifier()
+		// The send may have changed the server's characters: read them again.
+		s.ActualiserReglages()
+		notifier()
 	}()
 	return true, s.Etat()
 }
 
-// executer runs envoi.Envoyer with the progress sent to the window.
-func (s *Service) executer(boites serveur.Boites, coches map[string]bool, dossier, config, acces, compte string,
-	notifier func()) (envoi.Rapport, error) {
+// appliquerReglages keeps the server's boxes and characters as the window shows them. Caller holds s.mu.
+func (s *Service) appliquerReglages(r serveur.Reglages) {
+	s.reglages = r
+	s.reglagesOK = true
+	s.versionRegl++
+}
+
+// enregistrer sends one change of the settings at once (a click). Only the settings change: no game data is sent
+// and nothing is written in the game folder. On failure the window keeps the server's values, so the box is put back.
+func (s *Service) enregistrer(envoyer func(c *serveur.Client) (serveur.Reglages, error), nomChamp string) Etat {
+	s.mu.Lock()
+	if s.client == nil || !s.reglagesOK {
+		s.message = "Lis d'abord les réglages : clique sur « Réessayer » ou relance le programme."
+		s.erreur = true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	c, acces := s.client, s.acces
+	s.enregistrements++
+	s.versionRegl++
+	s.mu.Unlock()
+
+	r, err := envoyer(c)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.enregistrements--
+	s.versionRegl++
+	if err != nil {
+		msg := err.Error()
+		if acces != "" {
+			msg = strings.ReplaceAll(msg, acces, "[caché]")
+		}
+		s.erreur = true
+		s.message = "Non enregistré sur le serveur (" + nomChamp + ") : " + msg +
+			" Ce choix est remis comme sur le serveur."
+		return s.etatLocked()
+	}
+	s.appliquerReglages(r)
+	s.erreur = false
+	s.message = "Enregistré sur le serveur."
+	return s.etatLocked()
+}
+
+// ChangerCase saves one box at once (nom is "stock", "ventes", "or", "metiers" or "scans").
+func (s *Service) ChangerCase(nom string, coche bool) Etat {
+	switch nom {
+	case "stock", "ventes", "or", "metiers", "scans":
+	default:
+		s.mu.Lock()
+		s.message = "Case inconnue."
+		s.erreur = true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	return s.enregistrer(func(c *serveur.Client) (serveur.Reglages, error) {
+		return c.EnvoyerCase(nom, coche)
+	}, "case « "+nom+" »")
+}
+
+// ChangerPersonnage saves one character's checkbox at once, dated now (the newest choice wins on the server).
+// cle is the character's key as the window shows it (see choix.Cle).
+func (s *Service) ChangerPersonnage(cle string, coche bool) Etat {
+	s.mu.Lock()
+	var trouve *serveur.Personnage
+	for i := range s.reglages.Personnages {
+		p := s.reglages.Personnages[i]
+		if choix.Cle(p.Royaume, p.Nom) == cle {
+			trouve = &p
+		}
+	}
+	if trouve == nil {
+		s.message = "Personnage inconnu : clique sur « Réessayer »."
+		s.erreur = true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	p := *trouve
+	s.mu.Unlock()
+	p.Coche = coche
+	p.Date = time.Now().Unix()
+	return s.enregistrer(func(c *serveur.Client) (serveur.Reglages, error) {
+		return c.EnvoyerPersonnages([]serveur.Personnage{p})
+	}, "personnage « "+p.Nom+" »")
+}
+
+// ActualiserReglages reads the server's boxes and characters again (window focus, every 30 s). The answer is dropped
+// when a save runs or changed the settings since the read started, so it cannot undo a click. Nothing is written.
+func (s *Service) ActualiserReglages() Etat {
+	s.mu.Lock()
+	if s.client == nil || s.enregistrements > 0 || s.occupe {
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	c, depart := s.client, s.versionRegl
+	s.mu.Unlock()
+
+	r, err := c.Reglages()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil && s.enregistrements == 0 && s.versionRegl == depart {
+		s.appliquerReglages(r)
+	}
+	return s.etatLocked()
+}
+
+// executer runs envoi.Envoyer with the progress sent to the window. The boxes and characters are not sent here:
+// each click saves them at once (see ChangerCase and ChangerPersonnage).
+func (s *Service) executer(dossier, config, acces, compte string, notifier func()) (envoi.Rapport, error) {
 	r, err := reglages.Charger(config, s.exe)
 	if err != nil {
 		return envoi.Rapport{}, err
@@ -378,8 +504,7 @@ func (s *Service) executer(boites serveur.Boites, coches map[string]bool, dossie
 		s.mu.Unlock()
 		notifier()
 	}
-	opts := envoi.Options{DossierJeu: dossier, DossierEtat: config, BoitesVoulues: &boites, ChoixVoulus: coches,
-		CompteChoisi: compte}
+	opts := envoi.Options{DossierJeu: dossier, DossierEtat: config, CompteChoisi: compte}
 	rap, err := envoi.Envoyer(c, opts, prog)
 	if err != nil && acces != "" {
 		// The report must never hold the token.
@@ -409,11 +534,12 @@ func (s *Service) etatLocked() Etat {
 		Comptes:       s.comptes,
 		CompteChoisi:  s.prefs.Compte,
 	}
-	if s.lu {
-		e.Boites = s.apercu.Boites
-		for _, p := range s.apercu.Personnages {
+	if s.reglagesOK {
+		e.ReglagesLus = true
+		e.Boites = s.reglages.Boites
+		for _, p := range s.reglages.Personnages {
 			e.Personnages = append(e.Personnages, PersonneVue{
-				Cle: p.Cle, Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche,
+				Cle: choix.Cle(p.Royaume, p.Nom), Nom: p.Nom, Royaume: p.Royaume, Coche: p.Coche,
 			})
 		}
 	}

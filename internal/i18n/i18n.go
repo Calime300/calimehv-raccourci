@@ -30,6 +30,13 @@ var (
 	modeles   []modele
 	tableFR   = []entree{}
 	tableMsgs = []entree{
+		// Boxes and characters, saved at each click (internal/appli)
+		{"Enregistré sur le serveur.", "Saved on the server."},
+		{"Lis d'abord les réglages : clique sur « Réessayer » ou relance le programme.", "Read the settings first: click « Try again » or restart the program."},
+		{"Case inconnue.", "Unknown box."},
+		{"Personnage inconnu : clique sur « Réessayer ».", "Unknown character: click « Try again »."},
+		{"Non enregistré sur le serveur ({}) : {} Ce choix est remis comme sur le serveur.", "Not saved on the server ({}): {} This choice is put back as on the server."},
+
 		// Settings block (internal/bloc)
 		{"aucun bloc de réglages", "no settings block"},
 		{"bloc de réglages trop grand (plus de 64 Kio)", "settings block too large (more than 64 KiB)"},

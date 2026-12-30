@@ -1,0 +1,22 @@
+{
+	"commentaire": "Texte attendu des cases d'envoi. Ce même fichier est dans calimehv-raccourci (internal/appli/testdata). Les deux tests le lisent : si un côté change sans l'autre, un test échoue.",
+	"ordre": ["or", "stock", "ventes", "metiers", "scans"],
+	"libelles": {
+		"or": "Or",
+		"stock": "Stock",
+		"ventes": "Mises en vente",
+		"metiers": "Métiers et recettes",
+		"scans": "Scans Auctionator"
+	},
+	"note_or": "décochée par défaut",
+	"prefixe_decoche": "Si tu la décoches : ",
+	"pertes": {
+		"stock": "ton stock disparaît du site : « À vendre maintenant », « Les sacoches » et la valeur de tes objets.",
+		"ventes": "les objets que tu as mis aux enchères ne comptent plus dans ton stock.",
+		"or": "ton or disparaît du site : l’or de tes personnages et le budget des fabrications ne s’affichent plus.",
+		"metiers": "tes métiers, tes recettes connues et tes temps de recharge disparaissent : les pages des métiers se vident.",
+		"scans": "tes scans ne sont plus envoyés. Les prix déjà reçus restent : ils sont partagés avec la guilde."
+	},
+	"personnage_decoche": "Si tu décoches un personnage, ce que le site a reçu de lui est effacé, et seul son nom est encore envoyé.",
+	"personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), relance le programme et clique sur « Envoyer » pour mettre la liste à jour."
+}

@@ -3,79 +3,157 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'">
   <title>CalimeHV</title>
   <style>
-    body { font-family: Segoe UI, system-ui, sans-serif; margin: 16px; color: #222; font-size: 14px; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    h1 { font-size: 20px; margin: 0; }
-    h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
-    table { border-collapse: collapse; width: 100%; }
-    td { padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
-    td.etat { white-space: nowrap; width: 90px; }
-    .attente { color: #777; }
-    .en_cours { color: #1b5fa8; font-weight: bold; }
-    .fait { color: #207a3a; }
-    .echec { color: #b00020; font-weight: bold; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li { margin: 4px 0; }
-    li small { color: #555; display: block; margin-left: 22px; }
-    .message { padding: 8px; border-radius: 4px; background: #eef4fb; }
-    .message.erreur { background: #fdecee; color: #7a0014; }
-    .rechargement { padding: 8px; border-radius: 4px; background: #fff6d6; margin-top: 8px; }
-    footer { margin-top: 18px; display: flex; gap: 10px; align-items: center; }
-    button { padding: 6px 14px; font-size: 14px; }
-    button:disabled { opacity: 0.5; }
+    /* Same colours, fonts and cards as the site (web/src/styles/base.css and components). */
+    :root {
+      --bg: #0e0c09; --panel: #19150f; --panel2: #221d14; --line: #3a3124; --gold: #e8b84a; --gold-dim: #7a5f2a;
+      --text: #eee6d4; --muted: #b6aa91; --green: #5fd98a; --blue: #72beff; --red: #ff8a7d; --orange: #ffab57;
+      --title: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --mono: Consolas, "Cascadia Mono", monospace;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(1200px 500px at 50% -120px, #2b2214 0, var(--bg) 70%) no-repeat var(--bg);
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    h1, h2 { font-family: var(--title); margin: 0; }
+    ul { margin: 0; padding: 0; list-style: none; }
     [hidden] { display: none !important; }
+
+    .page { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 96px; }
+    .entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--gold-dim); }
+    .marque { display: flex; align-items: center; gap: 12px; }
+    .marque img { width: 52px; height: 52px; flex: none; }
+    .marque h1 { font-size: 26px; line-height: 1.1; color: #ffe6a8; }
+    .marque p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .langue { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    select { min-height: 32px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: #100e0a; }
+
+    .carte {
+      min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+      background: linear-gradient(var(--panel2), var(--panel) 80px);
+    }
+    .carte.attention { border-color: var(--gold); }
+    .carte h2 { font-size: 17px; color: var(--gold); margin-bottom: 8px; }
+    .note { margin: -2px 0 8px; color: var(--muted); font-size: 13px; }
+    .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
+    .lu { color: var(--muted); font-size: 13px; }
+
+    .avis { padding: 10px 14px; border-radius: 10px; border: 1px solid #7a4a2a; background: #2c1d10; color: #ffd1a1; }
+    .avis.vide { border: 1px dashed var(--line); background: none; color: var(--muted); }
+    .avis.bien { border-color: #2d6a45; background: #13261a; color: #bff0d0; }
+    .avis.erreur { border-color: #7a2a2a; background: #2c1010; color: #ffb4a8; }
+    .message:empty { display: none; }
+
+    .cases li { padding: 10px 0; border-top: 1px solid var(--line); }
+    .cases li:first-child { border-top: 0; padding-top: 2px; }
+    .cases label, .persos label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+    .cases input, .persos input { width: 18px; height: 18px; accent-color: var(--gold); flex: none; }
+    .cases .perte { margin: 4px 0 0 28px; color: var(--muted); font-size: 13px; }
+    .persos li { border-top: 1px solid var(--line); }
+    .persos label { padding: 8px 0; }
+    .persos .vide { margin: 0; color: var(--muted); }
+
+    .btn {
+      min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: #100e0a; color: var(--text);
+    }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn.principal {
+      min-height: 46px; padding: 0 28px; font-size: 16px; font-weight: 700; border-color: var(--gold);
+      background: linear-gradient(#e8b84a, #b88a2c); color: #1a1305; box-shadow: 0 0 18px #e8b84a33;
+    }
+    .btn.principal:disabled { opacity: .5; }
+    .btn.discret { min-height: 30px; font-size: 13px; color: var(--muted); }
+
+    /* The main action stays at the bottom of the window, always in reach. */
+    .barre {
+      position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      justify-content: space-between; padding: 10px 18px; background: #100e0ae6; border-top: 1px solid var(--gold-dim);
+    }
+    .barre .etat { color: var(--muted); font-size: 13px; min-width: 0; }
+
+    details.etapes summary { cursor: pointer; font-family: var(--title); color: var(--muted); font-size: 14px; }
+    details.etapes table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    details.etapes td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+    td.etat { white-space: nowrap; width: 90px; }
+    .fait { color: var(--green); }
+    .echec { color: var(--red); font-weight: 700; }
+    .en_cours { color: var(--blue); font-weight: 700; }
+    .attente { color: var(--muted); }
+    .maj ul li { margin: 6px 0; }
+    .maj ul li small { color: var(--muted); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>CalimeHV</h1>
-    <label><span id="t-langue"></span>
-      <select id="langue">
-        <option value="fr">Français</option>
-        <option value="en">English</option>
-      </select>
-    </label>
-  </header>
+  <div class="page">
+    <header class="entete">
+      <div class="marque">
+        <img src="logo-site.svg" alt="" width="52" height="52">
+        <div><h1>CalimeHV</h1><p id="t-sous-titre"></p></div>
+      </div>
+      <label class="langue"><span id="t-langue"></span>
+        <select id="langue">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+    </header>
 
-  <p id="message" class="message" role="status"></p>
-  <p id="rechargement" class="rechargement" hidden></p>
+    <p id="message" class="avis message" role="status"></p>
+    <p id="rechargement" class="avis bien" hidden></p>
 
-  <h2 id="t-jeu"></h2>
-  <p>
-    <span id="t-dossier"></span> <strong id="dossier"></strong>
-    <button id="btn-choisir" type="button"></button>
-  </p>
-  <p id="dernier"></p>
+    <section class="carte" id="carte-dossier">
+      <h2 id="t-jeu"></h2>
+      <div class="ligne">
+        <span id="t-dossier"></span> <strong id="dossier"></strong>
+        <button id="btn-choisir" class="btn discret" type="button"></button>
+      </div>
+      <p class="lu" id="dernier"></p>
+      <p class="lu" id="maj-version-texte"></p>
+      <div id="comptes" hidden>
+        <p class="note" id="t-comptes"></p>
+        <div class="ligne" id="liste-comptes"></div>
+      </div>
+    </section>
 
-  <h2 id="t-maj"></h2>
-  <p id="maj-version"></p>
-  <ul id="maj-liste"></ul>
-  <p id="maj-message" class="message" role="status" hidden></p>
-  <p id="maj-rechargement" class="rechargement" hidden></p>
+    <section class="carte" id="carte-cases" hidden>
+      <h2 id="t-cases"></h2>
+      <p class="note" id="t-cases-note"></p>
+      <ul class="cases" id="boites"></ul>
+    </section>
 
-  <h2 id="t-etapes"></h2>
-  <table><tbody id="etapes"></tbody></table>
+    <section class="carte" id="carte-personnages" hidden>
+      <h2 id="t-personnages"></h2>
+      <p class="avis vide" id="perso-avertissement"></p>
+      <ul class="persos" id="personnages"></ul>
+      <p class="note" id="perso-note"></p>
+    </section>
 
-  <div id="formulaire" hidden>
-  <h2 id="t-cases"></h2>
-  <ul id="boites"></ul>
+    <section class="carte attention maj" id="carte-maj" hidden>
+      <h2 id="t-maj"></h2>
+      <ul id="maj-liste"></ul>
+      <p id="maj-message" class="avis message" hidden></p>
+      <p id="maj-rechargement" class="avis bien" hidden></p>
+    </section>
 
-  <h2 id="t-personnages"></h2>
-  <div id="comptes" hidden>
-    <p id="t-comptes"></p>
-    <ul id="liste-comptes"></ul>
+    <details class="carte etapes" id="carte-etapes">
+      <summary id="t-etapes"></summary>
+      <table><tbody id="etapes"></tbody></table>
+    </details>
   </div>
-  <ul id="personnages"></ul>
-  </div>
 
-  <footer>
-    <button id="btn-envoyer" type="button"></button>
-    <button id="btn-reessayer" type="button" hidden></button>
-    <button id="btn-rapport" type="button" hidden></button>
-    <span id="statut"></span>
+  <footer class="barre">
+    <span class="etat" id="statut"></span>
+    <span class="ligne">
+      <button id="btn-reessayer" class="btn" type="button" hidden></button>
+      <button id="btn-rapport" class="btn" type="button" hidden></button>
+      <button id="btn-envoyer" class="btn principal" type="button"></button>
+    </span>
   </footer>
 
   <script src="app.js"></script>

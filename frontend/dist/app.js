@@ -1,78 +1,108 @@
 // Window logic: draws the state sent by the Go side and sends the member's clicks back to it.
 // Only textContent is used for text that comes from the server or the game files.
+
+// The boxes and characters texts. They must match the site (web/src/lib/reception.ts) and the shared file
+// web/tests/fixtures/reception-attendu.json: a Go test (internal/appli/sync_test.go) fails when they differ.
+// RECEPTION-DEBUT
+var RECEPTION = {
+  "ordre": ["or", "stock", "ventes", "metiers", "scans"],
+  "libelles": {
+    "or": "Or",
+    "stock": "Stock",
+    "ventes": "Mises en vente",
+    "metiers": "Métiers et recettes",
+    "scans": "Scans Auctionator"
+  },
+  "note_or": "décochée par défaut",
+  "prefixe_decoche": "Si tu la décoches : ",
+  "pertes": {
+    "stock": "ton stock disparaît du site : « À vendre maintenant », « Les sacoches » et la valeur de tes objets.",
+    "ventes": "les objets que tu as mis aux enchères ne comptent plus dans ton stock.",
+    "or": "ton or disparaît du site : l’or de tes personnages et le budget des fabrications ne s’affichent plus.",
+    "metiers": "tes métiers, tes recettes connues et tes temps de recharge disparaissent : les pages des métiers se vident.",
+    "scans": "tes scans ne sont plus envoyés. Les prix déjà reçus restent : ils sont partagés avec la guilde."
+  },
+  "personnage_decoche": "Si tu décoches un personnage, ce que le site a reçu de lui est effacé, et seul son nom est encore envoyé.",
+  "personnages_avertissement": "Seuls les personnages déjà connectés avec l’addon CalimeHV apparaissent ici. Après avoir connecté un nouveau personnage (puis /reload ou déconnexion), relance le programme et clique sur « Envoyer » pour mettre la liste à jour."
+};
+// RECEPTION-FIN
+
+// The same texts in English. The site is in French only, so these are not compared with it.
+var RECEPTION_EN = {
+  ordre: RECEPTION.ordre,
+  libelles: { or: "Gold", stock: "Stock", ventes: "Listings", metiers: "Professions and recipes", scans: "Auctionator scans" },
+  note_or: "unchecked by default",
+  prefixe_decoche: "If you uncheck it: ",
+  pertes: {
+    stock: "your stock leaves the site: “Sell now”, your bags and the value of your items.",
+    ventes: "the items you listed at the auction house no longer count in your stock.",
+    or: "your gold leaves the site: your characters' gold and the crafting budget are no longer shown.",
+    metiers: "your professions, known recipes and cooldowns disappear: the profession pages go empty.",
+    scans: "your scans are no longer sent. Prices already received stay: they are shared with the guild."
+  },
+  personnage_decoche: "If you uncheck a character, what the site received from it is erased, and only its name is still sent.",
+  personnages_avertissement: "Only characters already logged in with the CalimeHV addon appear here. After logging in a new one (then /reload or log out), restart the program and click “Send” to update the list."
+};
+
 (function () {
   "use strict";
 
   // Every visible text of the page. Messages from the Go side arrive already translated.
   var TEXTES = {
     fr: {
-      langue: "Langue", jeu: "Dossier du jeu", dossier: "Dossier :", pasTrouve: "pas encore trouvé",
-      choisir: "Choisir le dossier", dernier: "Dernier envoi réussi :", jamais: "jamais",
-      etapes: "Étapes", cases: "Ce qui est envoyé au serveur", personnages: "Personnages à envoyer",
-      compteChoix: "Plusieurs dossiers de compte dans le jeu : clique sur le tien.", envoyer: "Envoyer", rapport: "Copier le rapport", reessayer: "Réessayer",
-      rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
-      rechargement: "Choix.lua a été écrit. Dans le jeu, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
-      attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec",
-      stock: "Stock (sacs et banque)",
-      stockDesc: "Décoché : le serveur efface le stock déjà envoyé.",
-      ventes: "Ventes (objets en vente)",
-      ventesDesc: "Décoché : les ventes déjà envoyées sont effacées.",
-      or: "Or", orDesc: "Décoché : l'or déjà envoyé est effacé.",
-      metiers: "Métiers (métiers et recettes)",
-      metiersDesc: "Décoché : les métiers déjà envoyés sont effacés.",
-      scans: "Scans (fichier Auctionator)",
-      scansDesc: "Décoché : les prix déjà partagés restent ; rien de nouveau n'est envoyé.",
-      majTitre: "Mises à jour", majVersion: "Version de ce programme :",
-      majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
-      majProgAucun: "Aucun programme publié pour ce système pour l'instant.",
-      majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.",
-      majAddonNouv: "Addon CalimeHV : mise à jour disponible.",
+      sousTitre: "Envoie tes données au serveur de la guilde", langue: "Langue", jeu: "Dossier du jeu",
+      dossier: "Dossier :", pasTrouve: "pas encore trouvé", choisir: "Changer de dossier",
+      dernier: "Dernier envoi réussi :", jamais: "jamais", version: "Version :",
+      comptes: "Plusieurs dossiers de compte dans le jeu : clique sur le tien.",
+      cases: "Ce qui est envoyé",
+      casesNote: "Chaque clic est enregistré tout de suite sur le serveur, comme sur le site. Rien ne part du jeu avant « Envoyer ».",
+      personnages: "Personnages à envoyer",
+      pasDePersonnages: "Pas encore de personnages. Connecte un personnage avec l’addon, puis clique sur « Envoyer ».",
+      maj: "Mises à jour", majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
+      majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.", majAddonNouv: "Addon CalimeHV : mise à jour disponible.",
       majAddonInstaller: "Installer l'addon", majAddonMettre: "Mettre à jour l'addon",
-      majAddonAJour: "Addon CalimeHV : à jour.", majAddonAucun: "Aucun addon publié pour l'instant.",
-      majAuctionator: "Auctionator n'est pas installé dans le jeu.",
-      majAuctionatorBtn: "Ouvrir la page d'Auctionator",
-      majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
+      majAuctionator: "Auctionator n'est pas installé dans le jeu.", majAuctionatorBtn: "Ouvrir la page d'Auctionator",
       majNonLu: "Les mises à jour n'ont pas pu être lues : vérifie la connexion au serveur.",
-      majInconnue: "version inconnue"
+      majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
+      rechargement: "Choix.lua a été écrit. Dans le jeu, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
+      etapes: "Détail de l'envoi", envoyer: "Envoyer", envoiEnCours: "Envoi en cours…", rapport: "Copier le rapport",
+      reessayer: "Réessayer", rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
+      pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer ».",
+      pasLu: "Lecture impossible pour l'instant : voir le message ci-dessus.",
+      attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec", majInconnue: "version inconnue"
     },
     en: {
-      langue: "Language", jeu: "Game folder", dossier: "Folder:", pasTrouve: "not found yet",
-      choisir: "Choose the folder", dernier: "Last successful send:", jamais: "never",
-      etapes: "Steps", cases: "What is sent to the server", personnages: "Characters to send",
-      compteChoix: "Several account folders in the game: click yours.", envoyer: "Send", rapport: "Copy the report", reessayer: "Try again",
-      rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
-      rechargement: "Choix.lua was written. In the game, type /reload (or log out) so the addon reads it.",
-      attente: "waiting", en_cours: "running", fait: "done", echec: "failed",
-      stock: "Stock (bags and bank)",
-      stockDesc: "Unchecked: the server erases the stock already sent.",
-      ventes: "Sales (auction items)",
-      ventesDesc: "Unchecked: the sales already sent are erased.",
-      or: "Gold", orDesc: "Unchecked: the gold already sent is erased.",
-      metiers: "Professions (professions and recipes)",
-      metiersDesc: "Unchecked: the professions already sent are erased.",
-      scans: "Scans (Auctionator file)",
-      scansDesc: "Unchecked: prices already shared stay; nothing new is sent.",
-      majTitre: "Updates", majVersion: "Version of this program:",
-      majProgNouv: "Newer program version:", majProgBtn: "Update the program",
-      majProgAucun: "No program published for this system yet.",
-      majAddonAbsent: "CalimeHV (addon): not installed in the game.",
-      majAddonNouv: "CalimeHV addon: an update is available.",
+      sousTitre: "Sends your data to the guild server", langue: "Language", jeu: "Game folder",
+      dossier: "Folder:", pasTrouve: "not found yet", choisir: "Change folder",
+      dernier: "Last successful send:", jamais: "never", version: "Version:",
+      comptes: "Several account folders in the game: click yours.",
+      cases: "What is sent",
+      casesNote: "Each click is saved on the server at once, as on the site. Nothing leaves the game before “Send”.",
+      personnages: "Characters to send",
+      pasDePersonnages: "No characters yet. Log in a character with the addon, then click “Send”.",
+      maj: "Updates", majProgNouv: "Newer program version:", majProgBtn: "Update the program",
+      majAddonAbsent: "CalimeHV (addon): not installed in the game.", majAddonNouv: "CalimeHV addon: an update is available.",
       majAddonInstaller: "Install the addon", majAddonMettre: "Update the addon",
-      majAddonAJour: "CalimeHV addon: up to date.", majAddonAucun: "No addon published yet.",
-      majAuctionator: "Auctionator is not installed in the game.",
-      majAuctionatorBtn: "Open the Auctionator page",
-      majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
+      majAuctionator: "Auctionator is not installed in the game.", majAuctionatorBtn: "Open the Auctionator page",
       majNonLu: "The updates could not be read: check the connection to the server.",
-      majInconnue: "unknown version"
+      majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
+      rechargement: "Choix.lua was written. In the game, type /reload (or log out) so the addon reads it.",
+      etapes: "Send details", envoyer: "Send", envoiEnCours: "Sending…", rapport: "Copy the report",
+      reessayer: "Try again", rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
+      pretLu: "Tick what you want to send, then click “Send”.",
+      pasLu: "Cannot read for now: see the message above.",
+      attente: "waiting", en_cours: "running", fait: "done", echec: "failed", majInconnue: "unknown version"
     }
   };
-  var BOITES = ["or", "stock", "ventes", "metiers", "scans"];
 
   var langue = "fr";
+  function textesCases() {
+    return langue === "en" ? RECEPTION_EN : RECEPTION;
+  }
   var etat = null;
-  // What the member has on screen: the boxes and characters as they are, and as the server had them.
-  var forme = { boites: {}, coches: {} };
-  var base = { boites: {}, coches: {} };
+  // Clicks on the boxes and characters are saved one after the other; a refresh waits for them.
+  var enAttente = 0;
+  var file = Promise.resolve();
 
   function t(cle) {
     return (TEXTES[langue] && TEXTES[langue][cle]) || TEXTES.fr[cle] || cle;
@@ -88,17 +118,21 @@
 
   function textes() {
     document.documentElement.lang = langue;
+    el("t-sous-titre").textContent = t("sousTitre");
     el("t-langue").textContent = t("langue");
     el("t-jeu").textContent = t("jeu");
     el("t-dossier").textContent = t("dossier");
     el("btn-choisir").textContent = t("choisir");
-    el("t-etapes").textContent = t("etapes");
     el("t-cases").textContent = t("cases");
+    el("t-cases-note").textContent = t("casesNote");
     el("t-personnages").textContent = t("personnages");
-    el("t-comptes").textContent = t("compteChoix");
-    el("btn-envoyer").textContent = t("envoyer");
+    el("perso-avertissement").textContent = textesCases().personnages_avertissement;
+    el("perso-note").textContent = textesCases().personnage_decoche;
+    el("t-maj").textContent = t("maj");
+    el("t-etapes").textContent = t("etapes");
     el("btn-rapport").textContent = t("rapport");
     el("btn-reessayer").textContent = t("reessayer");
+    el("t-comptes").textContent = t("comptes");
     el("langue").value = langue;
   }
 
@@ -109,22 +143,50 @@
     return new Date(secondes * 1000).toLocaleString(langue === "en" ? "en-GB" : "fr-FR");
   }
 
-  // Draws the steps, the message and the buttons. Does not touch what the member is ticking.
+  // Draws the top part, the message and the main button.
   function dessinerEtat(e) {
-    etat = e;
     el("dossier").textContent = e.dossierTrouve ? e.dossierJeu : t("pasTrouve");
     el("dernier").textContent = t("dernier") + " " + dateEnvoi(e.dernierEnvoi);
+    el("t-sous-titre").textContent = t("sousTitre");
 
     var message = el("message");
     message.textContent = e.message || "";
-    message.className = e.erreur ? "message erreur" : "message";
+    message.className = e.erreur ? "avis erreur message" : "avis vide message";
 
     var rech = el("rechargement");
     rech.textContent = t("rechargement");
     rech.hidden = !e.rechargement;
 
+    var envoyer = el("btn-envoyer");
+    envoyer.textContent = e.occupe ? t("envoiEnCours") : t("envoyer");
+    envoyer.disabled = e.occupe || !e.lu || enAttente > 0;
+    el("btn-choisir").disabled = e.occupe;
+    el("langue").disabled = e.occupe;
+    el("btn-rapport").hidden = !e.erreur;
+    el("btn-reessayer").hidden = e.lu || e.occupe;
+    el("statut").textContent = e.lu ? t("pretLu") : t("pasLu");
+
+    var comptes = el("comptes");
+    var liste = el("liste-comptes");
+    liste.textContent = "";
+    comptes.hidden = !(e.comptes && e.comptes.length);
+    (e.comptes || []).forEach(function (nom) {
+      var bouton = document.createElement("button");
+      bouton.type = "button";
+      bouton.className = "btn";
+      bouton.textContent = nom;
+      bouton.addEventListener("click", function () {
+        api().ChoisirCompte(nom).then(afficher);
+      });
+      liste.appendChild(bouton);
+    });
+  }
+
+  // Draws the steps. Closed by default; opened by itself when a step failed.
+  function dessinerEtapes(e) {
     var corps = el("etapes");
     corps.textContent = "";
+    var echec = false;
     e.etapes.forEach(function (s) {
       var tr = document.createElement("tr");
       var nom = document.createElement("td");
@@ -138,30 +200,97 @@
       tr.appendChild(state);
       tr.appendChild(ligne);
       corps.appendChild(tr);
+      if (s.etat === "echec") {
+        echec = true;
+      }
     });
-
-    el("btn-envoyer").disabled = e.occupe || !e.lu;
-    el("btn-choisir").disabled = e.occupe;
-    el("langue").disabled = e.occupe;
-    el("btn-rapport").hidden = !e.erreur;
-    el("btn-reessayer").hidden = e.lu || e.occupe;
-    el("formulaire").hidden = !e.lu; // unread boxes must not look unchecked
-    dessinerMaj(e.miseAJour || {}, e.occupe);
+    if (echec || e.erreur) {
+      el("carte-etapes").open = true;
+    }
   }
 
-  // Draws the update part: the program and the addon are offered, never installed without a click.
+  // Draws the boxes and characters from the server's values. Each click is saved at once, then drawn again.
+  function dessinerReglages(e) {
+    el("carte-cases").hidden = !e.reglagesLus;
+    el("carte-personnages").hidden = !e.reglagesLus;
+    if (!e.reglagesLus) {
+      return;
+    }
+
+    var boites = el("boites");
+    boites.textContent = "";
+    textesCases().ordre.forEach(function (cle) {
+      var li = document.createElement("li");
+      var label = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.id = "boite-" + cle;
+      cb.checked = !!e.boites[cle];
+      cb.disabled = enAttente > 0 || e.occupe;
+      cb.addEventListener("change", function () {
+        enregistrer(function () {
+          return api().ChangerCase(cle, cb.checked);
+        });
+      });
+      label.appendChild(cb);
+      var nom = textesCases().libelles[cle] + (cle === "or" ? " (" + textesCases().note_or + ")" : "");
+      var gras = document.createElement("strong");
+      gras.textContent = nom;
+      label.appendChild(document.createTextNode(" "));
+      label.appendChild(gras);
+      var perte = document.createElement("p");
+      perte.className = "perte";
+      perte.textContent = textesCases().prefixe_decoche + textesCases().pertes[cle];
+      li.appendChild(label);
+      li.appendChild(perte);
+      boites.appendChild(li);
+    });
+
+    var perso = el("personnages");
+    perso.textContent = "";
+    el("perso-note").hidden = !(e.personnages && e.personnages.length);
+    if (!e.personnages || e.personnages.length === 0) {
+      var vide = document.createElement("li");
+      vide.className = "vide";
+      vide.textContent = t("pasDePersonnages");
+      perso.appendChild(vide);
+    }
+    (e.personnages || []).forEach(function (p) {
+      var li = document.createElement("li");
+      var label = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!p.coche;
+      cb.disabled = enAttente > 0 || e.occupe;
+      cb.addEventListener("change", function () {
+        enregistrer(function () {
+          return api().ChangerPersonnage(p.cle, cb.checked);
+        });
+      });
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(" " + (p.royaume ? p.nom + " · " + p.royaume : p.nom)));
+      li.appendChild(label);
+      perso.appendChild(li);
+    });
+  }
+
+  // Draws the update part. It is shown only when something is to do (a new version, the addon, Auctionator).
   function dessinerMaj(m, occupe) {
-    el("t-maj").textContent = t("majTitre");
-    el("maj-version").textContent = t("majVersion") + " " + (m.versionProgramme || "");
+    el("maj-rechargement").textContent = t("majRechargement");
+    el("maj-rechargement").hidden = !m.recharger;
+    el("maj-version-texte").textContent = t("version") + " " + (m.versionProgramme || t("majInconnue"));
 
     var liste = el("maj-liste");
     liste.textContent = "";
+    var a = 0;
     function ligne(texte, libelle, action) {
+      a++;
       var li = document.createElement("li");
       li.appendChild(document.createTextNode(texte));
       if (libelle) {
         var bouton = document.createElement("button");
         bouton.type = "button";
+        bouton.className = "btn";
         bouton.textContent = libelle;
         bouton.disabled = occupe || !!m.occupe;
         bouton.addEventListener("click", action);
@@ -176,27 +305,17 @@
     } else {
       if (m.programmeNouvelle) {
         ligne(t("majProgNouv") + " " + m.programmeNouvelle, t("majProgBtn"), function () {
-          api().MettreAJourProgramme().then(function (e) {
-            afficher(e, false);
-          });
+          api().MettreAJourProgramme().then(afficher);
         });
-      } else if (!m.programmePubliee) {
-        ligne(t("majProgAucun"), "", null);
       }
-
-      if (!m.addonPublie) {
-        ligne(t("majAddonAucun"), "", null);
-      } else if (m.addonNouvelle) {
+      if (m.addonPublie && m.addonNouvelle) {
         if (m.addonPresent) {
           ligne(t("majAddonNouv") + " " + m.addonNouvelle + " (" + (m.addonVersion || t("majInconnue")) + ")",
             t("majAddonMettre"), installerAddon);
         } else {
           ligne(t("majAddonAbsent"), t("majAddonInstaller"), installerAddon);
         }
-      } else {
-        ligne(t("majAddonAJour"), "", null);
       }
-
       if (m.auctionatorAbsent) {
         ligne(t("majAuctionator"), t("majAuctionatorBtn"), function () {
           api().OuvrirAuctionator();
@@ -207,138 +326,68 @@
     var message = el("maj-message");
     message.textContent = m.message || "";
     message.hidden = !m.message;
-    message.className = m.erreur ? "message erreur" : "message";
-    el("maj-rechargement").textContent = t("majRechargement");
-    el("maj-rechargement").hidden = !m.recharger;
+    message.className = m.erreur ? "avis erreur message" : "avis vide message";
+
+    el("carte-maj").hidden = !(a > 0 || m.message || m.recharger);
   }
 
   function installerAddon() {
-    api().InstallerAddon().then(function (e) {
-      afficher(e, false);
-    });
+    api().InstallerAddon().then(afficher);
   }
 
-  // Draws the boxes and characters from what the member has ticked.
-  function dessinerFormulaire() {
-    var boites = el("boites");
-    boites.textContent = "";
-    BOITES.forEach(function (cle) {
-      var li = document.createElement("li");
-      var label = document.createElement("label");
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.id = "boite-" + cle;
-      cb.checked = !!forme.boites[cle];
-      cb.addEventListener("change", function () {
-        forme.boites[cle] = cb.checked;
-      });
-      label.appendChild(cb);
-      label.appendChild(document.createTextNode(" " + t(cle)));
-      var desc = document.createElement("small");
-      desc.textContent = t(cle + "Desc");
-      li.appendChild(label);
-      li.appendChild(desc);
-      boites.appendChild(li);
-    });
-
-    var perso = el("personnages");
-    perso.textContent = "";
-    (etat.personnages || []).forEach(function (p) {
-      var li = document.createElement("li");
-      var label = document.createElement("label");
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = !!forme.coches[p.cle];
-      cb.addEventListener("change", function () {
-        forme.coches[p.cle] = cb.checked;
-      });
-      label.appendChild(cb);
-      var nom = p.royaume ? p.nom + " - " + p.royaume : p.nom;
-      label.appendChild(document.createTextNode(" " + nom));
-      li.appendChild(label);
-      perso.appendChild(li);
-    });
-
-    // The account folders to pick from, when the member has to choose one (several folders, no rule picks one).
-    var comptes = el("comptes");
-    var liste = el("liste-comptes");
-    liste.textContent = "";
-    comptes.hidden = !(e.comptes && e.comptes.length);
-    (e.comptes || []).forEach(function (nom) {
-      var li = document.createElement("li");
-      var bouton = document.createElement("button");
-      bouton.type = "button";
-      bouton.textContent = nom;
-      bouton.addEventListener("click", function () {
-        api().ChoisirCompte(nom).then(function (r) {
-          afficher(r, true);
-        });
-      });
-      li.appendChild(bouton);
-      liste.appendChild(li);
-    });
-  }
-
-  // Takes the server's values as the new starting point (on start, after a folder change).
-  function reprendre(e) {
-    base = { boites: {}, coches: {} };
-    forme = { boites: {}, coches: {} };
-    if (e.lu) {
-      BOITES.forEach(function (cle) {
-        base.boites[cle] = !!e.boites[cle];
-      });
-      (e.personnages || []).forEach(function (p) {
-        base.coches[p.cle] = p.coche;
-      });
-      forme = JSON.parse(JSON.stringify(base));
-    }
-  }
-
-  function afficher(e, reprise) {
-    langue = e.langue || "fr";
-    textes();
-    if (reprise) {
-      reprendre(e);
-    }
-    dessinerEtat(e);
-    dessinerFormulaire();
-  }
-
-  function envoyer() {
-    var boites = {};
-    BOITES.forEach(function (cle) {
-      boites[cle] = !!forme.boites[cle];
-    });
-    // Only the characters whose checkbox changed are sent.
-    var coches = {};
-    Object.keys(forme.coches).forEach(function (cle) {
-      if (forme.coches[cle] !== base.coches[cle]) {
-        coches[cle] = forme.coches[cle];
+  // One click on a box or a character: saved on the server at once, then the window shows what the server has.
+  function enregistrer(appel) {
+    enAttente++;
+    file = file.then(appel).then(function (e) {
+      enAttente--;
+      afficher(e);
+    }, function () {
+      enAttente--;
+      if (etat) {
+        afficher(etat);
       }
     });
-    el("btn-envoyer").disabled = true;
-    api().Envoyer(boites, coches).then(function (e) {
-      afficher(e, false);
+    return file;
+  }
+
+  // Draws everything. When a save runs, the boxes and characters are not drawn from a refresh (see actualiser).
+  function afficher(e) {
+    etat = e;
+    langue = e.langue || "fr";
+    textes();
+    dessinerEtat(e);
+    dessinerEtapes(e);
+    dessinerReglages(e);
+    dessinerMaj(e.miseAJour || {}, e.occupe);
+  }
+
+  // Reads the server's boxes and characters again: on focus and every 30 s while the window is visible.
+  // Skipped while a click is saved or a send runs.
+  function actualiser() {
+    if (enAttente > 0 || !etat || etat.occupe || document.visibilityState !== "visible") {
+      return;
+    }
+    api().ActualiserReglages().then(function (e) {
+      if (enAttente === 0 && !e.occupe) {
+        afficher(e);
+      }
     });
   }
 
   function init() {
     el("langue").addEventListener("change", function () {
       var nouvelle = el("langue").value;
-      api().DefinirLangue(nouvelle).then(function (e) {
-        afficher(e, false);
-      });
+      api().DefinirLangue(nouvelle).then(afficher);
     });
     el("btn-choisir").addEventListener("click", function () {
-      api().ChoisirDossier().then(function (e) {
-        afficher(e, true);
-      });
+      api().ChoisirDossier().then(afficher);
     });
-    el("btn-envoyer").addEventListener("click", envoyer);
+    el("btn-envoyer").addEventListener("click", function () {
+      el("btn-envoyer").disabled = true;
+      api().Envoyer().then(afficher);
+    });
     el("btn-reessayer").addEventListener("click", function () {
-      api().Rafraichir().then(function (e) {
-        afficher(e, true);
-      });
+      api().Rafraichir().then(afficher);
     });
     el("btn-rapport").addEventListener("click", function () {
       api().CopierRapport().then(function (ok) {
@@ -349,19 +398,22 @@
     // The Go side tells the page when a step changes or the send ends.
     window.runtime.EventsOn("maj", function () {
       api().Etat().then(function (e) {
-        var etaitOccupe = etat && etat.occupe;
-        dessinerEtat(e);
-        if (etaitOccupe && !e.occupe && !e.erreur) {
-          // The send worked: what was ticked is now what the server has.
-          base = JSON.parse(JSON.stringify(forme));
-          dessinerFormulaire();
+        if (enAttente > 0) {
+          // A click is being saved: keep the boxes as the member left them, draw the rest.
+          var boites = etat ? etat.boites : e.boites;
+          var personnages = etat ? etat.personnages : e.personnages;
+          afficher(Object.assign({}, e, { boites: boites, personnages: personnages }));
+        } else {
+          afficher(e);
         }
       });
     });
 
-    api().Rafraichir().then(function (e) {
-      afficher(e, true);
-    });
+    setInterval(actualiser, 30000);
+    document.addEventListener("visibilitychange", actualiser);
+    window.addEventListener("focus", actualiser);
+
+    api().Rafraichir().then(afficher);
   }
 
   document.addEventListener("DOMContentLoaded", init);

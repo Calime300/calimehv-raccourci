@@ -133,7 +133,7 @@ func TestEnvoyerAvecClicEtRapportSansJeton(t *testing.T) {
 	s.Rafraichir()
 
 	fin := make(chan struct{}, 100)
-	ok, _ := s.Envoyer(serveur.Boites{Or: true, Stock: true}, map[string]bool{"Alina Exemple": false}, func() {
+	ok, _ := s.Envoyer(func() {
 		fin <- struct{}{}
 	})
 	if !ok {

@@ -320,3 +320,17 @@ func (c *Client) Telecharger(chemin string, limite int64) ([]byte, error) {
 	}
 	return corps, nil
 }
+
+// EnvoyerCase sends one box (name as in Boites: "stock", "ventes", "or", "metiers", "scans") with its new state.
+// The server answers with all the settings; the other boxes are not sent, so a change made on the site is kept.
+func (c *Client) EnvoyerCase(nom string, coche bool) (Reglages, error) {
+	corps, err := json.Marshal(map[string]any{"boites": map[string]bool{nom: coche}})
+	if err != nil {
+		return Reglages{}, errors.New("Case impossible à préparer pour l'envoi.")
+	}
+	code, rep, err := c.demander("PUT", "/api/envoi/reglages", "application/json", corps, nil)
+	if err != nil {
+		return Reglages{}, err
+	}
+	return lireReglages(code, rep)
+}

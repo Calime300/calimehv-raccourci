@@ -105,7 +105,8 @@ type PersonnageVu struct {
 // Apercu is what a send would do, read without writing anything.
 type Apercu struct {
 	Boites             serveur.Boites
-	Compte             string // account folder chosen ("" when none)
+	Serveur            serveur.Reglages // the server's settings as read (boxes, characters, erasure)
+	Compte             string           // account folder chosen ("" when none)
 	Personnages        []PersonnageVu
 	EnvoiAddon         bool  // the addon data would be sent
 	EnvoiAuctionator   bool  // the Auctionator file would be sent
@@ -371,6 +372,7 @@ func (ctx *contexte) fichierAddon() ([]byte, error) {
 // apercu fills what the window shows before a click. It only reads.
 func (ctx *contexte) apercu(ap *Apercu) {
 	ap.Boites = ctx.rep.Boites
+	ap.Serveur = ctx.rep
 	ap.Compte = ctx.nomCompte
 	ap.DernierEnvoi = ctx.etat[cleDernier].EnvoyeLe
 	ap.AuctionatorPresent = ctx.auctionatorOK == nil

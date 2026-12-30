@@ -16,7 +16,6 @@ import (
 
 	"calimehv-raccourci/internal/appli"
 	"calimehv-raccourci/internal/i18n"
-	"calimehv-raccourci/internal/serveur"
 )
 
 // frontendFiles holds the static page (HTML, CSS and JS: no npm, no external resource).
@@ -79,11 +78,25 @@ func (a *App) DefinirLangue(langue string) appli.Etat {
 	return e
 }
 
-// Envoyer starts one send after a click. boites are the boxes as shown; coches holds only the characters
-// whose checkbox changed.
-func (a *App) Envoyer(boites serveur.Boites, coches map[string]bool) appli.Etat {
-	_, e := a.svc.Envoyer(boites, coches, a.notifier)
+// Envoyer starts one send after the main click. Only the game data is sent.
+func (a *App) Envoyer() appli.Etat {
+	_, e := a.svc.Envoyer(a.notifier)
 	return e
+}
+
+// ActualiserReglages reads the boxes and characters again (focus, every 30 s). Nothing is written.
+func (a *App) ActualiserReglages() appli.Etat {
+	return a.svc.ActualiserReglages()
+}
+
+// ChangerCase saves one box at once after a click on it. nom is the box's name.
+func (a *App) ChangerCase(nom string, coche bool) appli.Etat {
+	return a.svc.ChangerCase(nom, coche)
+}
+
+// ChangerPersonnage saves one character's checkbox at once after a click on it. cle is its key.
+func (a *App) ChangerPersonnage(cle string, coche bool) appli.Etat {
+	return a.svc.ChangerPersonnage(cle, coche)
 }
 
 // MettreAJourProgramme replaces this program by the published one. Called after the member's click.
@@ -131,10 +144,10 @@ func main() {
 	app.svc.DefinirVersion(Version)
 	err = wails.Run(&options.App{
 		Title:     "CalimeHV",
-		Width:     900,
-		Height:    720,
-		MinWidth:  640,
-		MinHeight: 480,
+		Width:     760,
+		Height:    820,
+		MinWidth:  560,
+		MinHeight: 520,
 		AssetServer: &assetserver.Options{
 			Assets: page,
 		},
