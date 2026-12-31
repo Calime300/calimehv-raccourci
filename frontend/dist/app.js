@@ -70,7 +70,10 @@ var RECEPTION_EN = {
       pasLu: "Lecture impossible pour l'instant : voir le message ci-dessus.",
       attente: "en attente", en_cours: "en cours", fait: "fait", echec: "échec", majInconnue: "version inconnue",
       statutAttente: "Prêt à envoyer", statutEnCours: "Envoi en cours", statutFait: "Envoi réussi",
-      statutEchec: "Échec de l'envoi", statutPasLu: "Envoi impossible pour l'instant", separateur: " : "
+      statutEchec: "Échec de l'envoi", statutPasLu: "Envoi impossible pour l'instant", separateur: " : ",
+      guilde: "Recettes de guilde",
+      guildeNote: "Copie les recettes de la guilde dans l'addon CalimeHV (fichier Guilde.lua). L'addon doit être installé. Après le clic, tape /reload dans le jeu.",
+      guildeBouton: "Mettre à jour les recettes de guilde"
     },
     en: {
       sousTitre: "Sends your data to the guild server", langue: "Language", jeu: "Game folder",
@@ -95,7 +98,10 @@ var RECEPTION_EN = {
       pasLu: "Cannot read for now: see the message above.",
       attente: "waiting", en_cours: "running", fait: "done", echec: "failed", majInconnue: "unknown version",
       statutAttente: "Ready to send", statutEnCours: "Sending", statutFait: "Send successful",
-      statutEchec: "Send failed", statutPasLu: "Cannot send for now", separateur: ": "
+      statutEchec: "Send failed", statutPasLu: "Cannot send for now", separateur: ": ",
+      guilde: "Guild recipes",
+      guildeNote: "Copies the guild recipes into the CalimeHV addon (file Guilde.lua). The addon must be installed. After the click, type /reload in the game.",
+      guildeBouton: "Update the guild recipes"
     }
   };
 
@@ -386,6 +392,19 @@ var RECEPTION_EN = {
     api().InstallerAddon().then(afficher);
   }
 
+  // Draws the guild recipes part: a button and the last message. The button is off while a write runs.
+  function dessinerGuilde(g) {
+    el("t-guilde").textContent = t("guilde");
+    el("t-guilde-note").textContent = t("guildeNote");
+    var bouton = el("btn-guilde");
+    bouton.textContent = t("guildeBouton");
+    bouton.disabled = !!g.occupe || !!(etat && etat.occupe);
+    var message = el("guilde-message");
+    message.textContent = g.message || "";
+    message.hidden = !g.message;
+    message.className = g.erreur ? "avis erreur message" : "avis bien message";
+  }
+
   // One click on a box or a character: saved on the server at once, then the window shows what the server has.
   function enregistrer(appel) {
     enAttente++;
@@ -410,6 +429,7 @@ var RECEPTION_EN = {
     dessinerEtapes(e);
     dessinerReglages(e);
     dessinerMaj(e.miseAJour || {}, e.occupe);
+    dessinerGuilde(e.guilde || {});
   }
 
   // Reads the server's boxes and characters again: on focus and every 30 s while the window is visible.
@@ -442,6 +462,10 @@ var RECEPTION_EN = {
     });
     el("btn-reessayer").addEventListener("click", function () {
       api().Rafraichir().then(afficher);
+    });
+    el("btn-guilde").addEventListener("click", function () {
+      el("btn-guilde").disabled = true;
+      api().MettreAJourGuilde().then(afficher);
     });
     el("btn-rapport").addEventListener("click", function () {
       api().CopierRapport().then(function (ok) {

@@ -341,3 +341,22 @@ func (c *Client) EnvoyerCase(nom string, coche bool) (Reglages, error) {
 	}
 	return lireReglages(code, rep)
 }
+
+// TailleMaxRecettesGuilde is the largest guild recipes answer accepted, in bytes (10 MB).
+const TailleMaxRecettesGuilde = 10 * 1024 * 1024
+
+// RecettesGuilde reads the guild recipes (GET /api/livraison/guilde). Nothing is written. At most 10 MB are
+// read; a bigger answer is refused, and no redirect is followed.
+func (c *Client) RecettesGuilde() ([]byte, error) {
+	code, corps, err := c.demanderLimite("GET", "/api/livraison/guilde", "", nil, nil, TailleMaxRecettesGuilde+1)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, erreurHTTP(code, corps)
+	}
+	if int64(len(corps)) > TailleMaxRecettesGuilde {
+		return nil, errors.New("Recettes de guilde trop grosses (plus de 10 Mo). Rien n'a été écrit.")
+	}
+	return corps, nil
+}

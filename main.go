@@ -118,6 +118,11 @@ func (a *App) InstallerAddon() appli.Etat {
 	return a.svc.InstallerAddon()
 }
 
+// MettreAJourGuilde writes the guild recipes into the addon folder. Called after the member's click only.
+func (a *App) MettreAJourGuilde() appli.Etat {
+	return a.svc.MettreAJourGuilde()
+}
+
 // OuvrirAuctionator opens the official Auctionator page in the browser, only when Auctionator is missing.
 // Nothing is downloaded. It returns false when there is no link to open.
 func (a *App) OuvrirAuctionator() bool {

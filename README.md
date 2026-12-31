@@ -23,6 +23,9 @@ lit et montre, sans rien écrire ni envoyer.
   taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
 
+Le bouton « Mettre à jour les recettes de guilde » écrit `Guilde.lua` dans le dossier de l'addon CalimeHV (aussi
+après une installation de l'addon). Tapez `/reload` en jeu pour les voir.
+
 ## Fabriquer
 
 Dans un conteneur Go (rien à installer sur le PC), depuis la racine du dépôt :

@@ -239,6 +239,23 @@ var (
 		{"L'addon CalimeHV est déjà à jour.", "The CalimeHV addon is already up to date."},
 		{"Addon CalimeHV installé ou mis à jour.", "CalimeHV addon installed or updated."},
 
+		// Guild recipes (button in the addon area)
+		{"Recettes mises à jour. Tape /reload dans le jeu.", "Recipes updated. Type /reload in the game."},
+		{"Une mise à jour des recettes de guilde est déjà en cours.", "A guild recipes update is already running."},
+		{"Attends la fin de la mise à jour des recettes de guilde.", "Wait for the guild recipes update to end."},
+		{"Attends la fin de la mise à jour de l'addon.", "Wait for the addon update to end."},
+		{"Attends la fin de l'envoi avant de mettre à jour les recettes de guilde.", "Wait for the send to end before updating the guild recipes."},
+		{"Dossier Interface\\AddOns introuvable dans le dossier du jeu. Rien n'a été écrit.", "Interface\\AddOns folder not found in the game folder. Nothing was written."},
+		{"L'addon CalimeHV n'est pas installé dans le jeu. Installe-le d'abord avec « Installer l'addon », puis refais ce clic.", "The CalimeHV addon is not installed in the game. Install it first with “Install the addon”, then click again."},
+		{"Réponse inattendue du serveur (recettes de guilde).", "Unexpected answer from the server (guild recipes)."},
+		{"Format des recettes de guilde inconnu : le programme doit être mis à jour.", "Unknown guild recipes format: the program must be updated."},
+		{"Recettes de guilde refusées : un identifiant de métier n'est pas un nombre entier.", "Guild recipes refused: a profession id is not a whole number."},
+		{"Recettes de guilde refusées : un identifiant de sort n'est pas un nombre entier.", "Guild recipes refused: a spell id is not a whole number."},
+		{"Recettes de guilde refusées : un identifiant d'objet n'est pas un nombre entier.", "Guild recipes refused: an item id is not a whole number."},
+		{"Recettes de guilde trop grosses (plus de 10 Mo). Rien n'a été écrit.", "Guild recipes too big (more than 10 MB). Nothing was written."},
+		{"Guilde.lua existe mais n'est pas un fichier ordinaire. Rien n'a été écrit.", "Guilde.lua exists but is not a plain file. Nothing was written."},
+		{"Fichier Guilde.lua impossible à écrire. L'ancienne version est gardée.", "Guilde.lua file cannot be written. The old version is kept."},
+
 		// Step names and states (report)
 		{"Réglages du serveur", "Server settings"},
 		{"Dossier du jeu et compte", "Game folder and account"},

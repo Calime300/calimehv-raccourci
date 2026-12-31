@@ -20,6 +20,7 @@ import (
 	"calimehv-raccourci/internal/choix"
 	"calimehv-raccourci/internal/envoi"
 	"calimehv-raccourci/internal/fichier"
+	"calimehv-raccourci/internal/guilde"
 	"calimehv-raccourci/internal/i18n"
 	"calimehv-raccourci/internal/jeu"
 	"calimehv-raccourci/internal/miseajour"
@@ -57,6 +58,13 @@ type MiseAJourVue struct {
 	Message           string `json:"message"`           // one line for the member ("" for none)
 	Erreur            bool   `json:"erreur"`
 	Recharger         bool   `json:"recharger"` // the addon changed: /reload in the game
+}
+
+// GuildeVue is what the window shows about the guild recipes button. Message is translated; no token is in it.
+type GuildeVue struct {
+	Occupe  bool   `json:"occupe"`  // a download and write is running
+	Message string `json:"message"` // one line for the member ("" for none)
+	Erreur  bool   `json:"erreur"`
 }
 
 // majEtat is the update state kept between two calls of the window.
@@ -115,6 +123,7 @@ type Etat struct {
 	CompteChoisi  string         `json:"compteChoisi"` // the account folder in use ("" when none chosen yet)
 	Etapes        []EtapeVue     `json:"etapes"`
 	MiseAJour     MiseAJourVue   `json:"miseAJour"`
+	Guilde        GuildeVue      `json:"guilde"`    // guild recipes button (addon area)
 	EnvoiAuto     bool           `json:"envoiAuto"` // automatic send on: a /reload or logout sends while the program is open
 }
 
@@ -138,6 +147,11 @@ type Service struct {
 	rapport []string
 	dernier int64
 	comptes []string // account folder names the member may pick from
+
+	// Guild recipes: the button's state (see MettreAJourGuilde). Messages are French, translated on output.
+	guildeMsg     string
+	guildeErreur  bool
+	guildeEnCours bool
 
 	// Automatic send: the state kept between two checks of the game's saved files (see surveillance.go).
 	surveillance surveillance
@@ -562,6 +576,7 @@ func (s *Service) etatLocked() Etat {
 		})
 	}
 	e.MiseAJour = s.miseAJourLocked()
+	e.Guilde = GuildeVue{Occupe: s.guildeEnCours, Message: s.t(s.guildeMsg), Erreur: s.guildeErreur}
 	return e
 }
 
@@ -711,6 +726,9 @@ func (s *Service) InstallerAddon() Etat {
 		s.maj.erreur = true
 		s.maj.message = "Le dossier du jeu n'est pas encore connu."
 		return s.etatLocked()
+	case s.guildeEnCours:
+		s.maj.message = "Attends la fin de la mise à jour des recettes de guilde."
+		return s.etatLocked()
 	case s.miseAJourLocked().AddonNouvelle == "":
 		s.maj.message = "L'addon CalimeHV est déjà à jour."
 		return s.etatLocked()
@@ -719,9 +737,15 @@ func (s *Service) InstallerAddon() Etat {
 	s.maj.erreur = false
 	s.maj.message = ""
 	dossier, config, exe, voulu := s.dossier, s.config, s.exe, *a
+	acces := s.acces
 	s.mu.Unlock()
 
 	err := installerAddon(exe, config, dossier, voulu)
+	// The guild recipes follow a good install. Their failure never fails the install: it is shown in the guild part.
+	var errGuilde error
+	if err == nil {
+		errGuilde = guildeDepuisServeur(exe, config, dossier)
+	}
 
 	s.mu.Lock()
 	s.maj.enCours = false
@@ -731,8 +755,80 @@ func (s *Service) InstallerAddon() Etat {
 	} else {
 		s.maj.recharger = true
 		s.maj.message = "Addon CalimeHV installé ou mis à jour."
+		s.guildeMsg, s.guildeErreur = "", false
+		if errGuilde != nil {
+			s.guildeMsg, s.guildeErreur = masquer(errGuilde.Error(), acces)+
+				" L'addon est bien installé : clique sur « Mettre à jour les recettes de guilde » pour réessayer.", true
+		} else {
+			s.guildeMsg, s.guildeErreur = "Recettes mises à jour. Tape /reload dans le jeu.", false
+		}
 	}
 	return s.etatLocked()
+}
+
+// MettreAJourGuilde downloads the guild recipes and writes Guilde.lua in the addon folder, after a click.
+// Only that file is written, and only when the addon is installed.
+func (s *Service) MettreAJourGuilde() Etat {
+	s.mu.Lock()
+	switch {
+	case s.guildeEnCours:
+		s.guildeMsg, s.guildeErreur = "Une mise à jour des recettes de guilde est déjà en cours.", true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	case s.maj.enCours:
+		s.guildeMsg, s.guildeErreur = "Attends la fin de la mise à jour de l'addon.", true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	case s.occupe:
+		s.guildeMsg, s.guildeErreur = "Attends la fin de l'envoi avant de mettre à jour les recettes de guilde.", true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	case s.dossier == "":
+		s.guildeMsg, s.guildeErreur = "Le dossier du jeu n'est pas encore connu.", true
+		e := s.etatLocked()
+		s.mu.Unlock()
+		return e
+	}
+	s.guildeEnCours = true
+	s.guildeMsg, s.guildeErreur = "", false
+	dossier, config, exe, acces := s.dossier, s.config, s.exe, s.acces
+	s.mu.Unlock()
+
+	err := guildeDepuisServeur(exe, config, dossier)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.guildeEnCours = false
+	if err != nil {
+		s.guildeMsg, s.guildeErreur = masquer(err.Error(), acces), true
+	} else {
+		s.guildeMsg, s.guildeErreur = "Recettes mises à jour. Tape /reload dans le jeu.", false
+	}
+	return s.etatLocked()
+}
+
+// guildeDepuisServeur reads the settings, then downloads the guild recipes and writes them. Caller holds no lock.
+func guildeDepuisServeur(exe, config, dossier string) error {
+	r, err := reglages.Charger(config, exe)
+	if err != nil {
+		return err
+	}
+	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	if err != nil {
+		return err
+	}
+	return guilde.Mettre(c, dossier)
+}
+
+// masquer hides the token in a message, if it is there (it never should be).
+func masquer(texte, acces string) string {
+	if acces == "" {
+		return texte
+	}
+	return strings.ReplaceAll(texte, acces, "[caché]")
 }
 
 // installerAddon downloads the addon zip, checks it, and writes its files in the CalimeHV folder.
