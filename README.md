@@ -5,7 +5,7 @@ membre, et installe ou met à jour l'addon CalimeHV.
 
 ## Le programme
 
-Il se télécharge depuis son compte sur le site, déjà réglé (adresse et accès sont à la fin du fichier). Au lancement il
+Il se télécharge depuis son compte sur le site, dans un zip (`CalimeHV-programme.zip`) à dézipper avant de le lancer. Il est déjà réglé (adresse et accès sont à la fin du fichier). Au lancement il
 lit et montre, sans rien écrire ni envoyer.
 
 - **Cases et personnages** : les mêmes que sur le site, enregistrés au clic. Seuls les personnages déjà connectés avec
