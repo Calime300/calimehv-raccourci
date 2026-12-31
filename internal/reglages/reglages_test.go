@@ -48,8 +48,8 @@ func TestChargerPremierLancement(t *testing.T) {
 		t.Errorf("droits de la copie = %v ; attendu 0600", info.Mode().Perm())
 	}
 
-	// With the same access, the copy is what is read from now on.
-	modifiee := strings.Replace(blocTest, "http", "https", 1)
+	// With the same server and the same access, the copy is what is read from now on.
+	modifiee := strings.Replace(blocTest, "\"boites\":{\"stock\":true", "\"boites\":{\"stock\":false", 1)
 	if err := os.WriteFile(filepath.Join(config, NomFichier), []byte(modifiee), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +57,8 @@ func TestChargerPremierLancement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Charger : %v", err)
 	}
-	if !strings.HasPrefix(r2.Serveur, "https") {
-		t.Errorf("la copie n'a pas été relue : serveur = %q", r2.Serveur)
+	if r2.Boites.Stock {
+		t.Errorf("la copie n'a pas été relue : boites = %+v", r2.Boites)
 	}
 }
 
@@ -116,5 +116,31 @@ func TestChargerProgrammeRetelecharge(t *testing.T) {
 	r, err = Charger(dossier, filepath.Join(dossier, "absent.exe"))
 	if err != nil || r.Acces != "neuf" {
 		t.Fatalf("la copie doit servir quand le programme n'a pas de bloc : %v", err)
+	}
+}
+
+// The key of a member is the same for every download: a program with the same key but another server still
+// replaces the copy (it forgets the past sends), and a key with a dot is accepted.
+func TestChargerMemeCleAutreServeur(t *testing.T) {
+	dossier := t.TempDir()
+	cle := "12.abcDEF_-xyz"
+	ancien := programmeAvecBloc(t, `{"format":1,"serveur":"http://localhost:8766","acces":"`+cle+`"}`)
+	if _, err := Charger(dossier, ancien); err != nil {
+		t.Fatal(err)
+	}
+	etat := filepath.Join(dossier, "etat.json")
+	if err := os.WriteFile(etat, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	autre := programmeAvecBloc(t, `{"format":1,"serveur":"https://serveur.exemple.fr","acces":"`+cle+`"}`)
+	r, err := Charger(dossier, autre)
+	if err != nil || r.Serveur != "https://serveur.exemple.fr" || r.Acces != cle {
+		t.Fatalf("adresse changée : la copie doit être remplacée : %v %q", err, r.Serveur)
+	}
+	if _, err := os.Stat(etat); !os.IsNotExist(err) {
+		t.Fatal("la trace des envois doit être effacée quand l'adresse change")
+	}
+	if _, err := Valider([]byte(`{"format":1,"serveur":"https://serveur.exemple.fr","acces":"` + cle + `"}`)); err != nil {
+		t.Fatalf("une clé avec un point doit être acceptée : %v", err)
 	}
 }

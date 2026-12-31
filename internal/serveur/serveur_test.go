@@ -103,7 +103,7 @@ func TestRedirectionNonSuivie(t *testing.T) {
 
 func TestErreurSansJeton(t *testing.T) {
 	c, _ := serveurFaux(t, func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, `{"error":"Jeton absent, inconnu ou révoqué."}`, http.StatusUnauthorized)
+		http.Error(w, `{"error":"Jeton absent ou inconnu."}`, http.StatusUnauthorized)
 	})
 	_, err := c.Reglages()
 	if err == nil || !strings.Contains(err.Error(), "(401)") {

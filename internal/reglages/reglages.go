@@ -61,7 +61,8 @@ func Valider(js []byte) (Reglages, error) {
 }
 
 // Charger returns the settings. The copy in dossier is used, unless the block at the end of exe carries another
-// access: the program was then downloaded again (other server, access revoked), and its block replaces the copy.
+// server or another access key: the program was then downloaded again, and its block replaces the copy.
+// The key is the same for every download of a member, so a change of server is what tells a new program apart.
 // The record of the past sends goes with the old copy, so that everything is sent again. An update of the program
 // carries the current settings, so it changes nothing here.
 func Charger(dossier, exe string) (Reglages, error) {
@@ -80,7 +81,7 @@ func Charger(dossier, exe string) (Reglages, error) {
 	}
 
 	r, js, err := lireDuProgramme(exe)
-	if copie != nil && (err != nil || r.Acces == copie.Acces) {
+	if copie != nil && (err != nil || (r.Acces == copie.Acces && r.Serveur == copie.Serveur)) {
 		return *copie, nil
 	}
 	if err != nil {
