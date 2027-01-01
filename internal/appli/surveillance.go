@@ -142,6 +142,10 @@ func (s *Service) lancerEnvoiAuto(ancien empreintes, notifier func()) bool {
 		lu = s.lu
 		s.mu.Unlock()
 		if !lu {
+			// Nothing was sent: the window must not close by itself, so the member sees why.
+			s.mu.Lock()
+			s.echecEnvoi = true
+			s.mu.Unlock()
 			return false // the window keeps the real reason; the next rewrite or « Réessayer » tries again
 		}
 	}

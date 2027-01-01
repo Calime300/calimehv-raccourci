@@ -125,9 +125,9 @@ type Etat struct {
 	MiseAJour     MiseAJourVue   `json:"miseAJour"`
 	Guilde        GuildeVue      `json:"guilde"`    // guild recipes button (addon area)
 	EnvoiAuto     bool           `json:"envoiAuto"` // automatic send on: a /reload or logout sends while the program is open
-	// Start with the computer: DemarrageDisponible is false on systems without it (the card is then hidden).
-	DemarrageDisponible bool `json:"demarrageDisponible"`
-	Demarrage           bool `json:"demarrage"` // the value is in the Run key of this PC (read each time)
+	// Open and close with WoW: WowDisponible is false on systems without it (the card is then hidden).
+	WowDisponible bool `json:"wowDisponible"`
+	WowActif      bool `json:"wowActif"` // the value is in the Run key of this PC (read each time)
 }
 
 // Service keeps the state of the window between two calls.
@@ -166,8 +166,32 @@ type Service struct {
 	enregistrements int // saves running now: a refresh started before or during one is dropped
 	versionRegl     int // changes of the settings so far: a refresh that sees a change is dropped
 
-	// Start with the computer: the registry choice (see demarrage.go). Nil means the real registry.
+	// Open and close with WoW: the registry choice (see demarrage.go). Nil means the real registry.
 	demarrage ReglageDemarrage
+
+	// True when the last send failed (set by Envoyer): the window then stays open so the member sees the error.
+	echecEnvoi bool
+}
+
+// DossierJeuMemorise returns the game folder remembered in preferences.json ("" for none). The file is read each
+// time it is asked for, since the watch reads it too. Nothing is written.
+func DossierJeuMemorise(config string) string {
+	return lirePrefs(config).DossierJeu
+}
+
+// PretPourFermer tells whether the window may close by itself: no send, update or guild step is running, and no
+// change of the game's files waits to be sent.
+func (s *Service) PretPourFermer() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.occupe && !s.maj.enCours && !s.guildeEnCours && !s.surveillance.attente
+}
+
+// EchecEnvoi tells whether the last send failed. Such a window must stay open.
+func (s *Service) EchecEnvoi() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.echecEnvoi
 }
 
 // DossierConfig returns the config folder: the environment variable when set, else the user's folder.
@@ -370,6 +394,7 @@ func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 	}
 	s.occupe = true
 	s.erreur = false
+	s.echecEnvoi = false
 	s.message = ""
 	s.rapport = nil
 	s.etapes = map[string]string{}
@@ -384,6 +409,7 @@ func (s *Service) Envoyer(notifier func()) (bool, Etat) {
 		s.rapport = rap.Lignes
 		if err != nil {
 			s.erreur = true
+			s.echecEnvoi = true
 			s.message = "L'envoi n'est pas complet. Regarde le détail de l'envoi, corrige le problème, puis clique sur « Envoyer » pour recommencer."
 		} else {
 			s.dernier = time.Now().Unix()
@@ -560,9 +586,9 @@ func (s *Service) etatLocked() Etat {
 		EnvoiAuto:     s.envoiAutoLocked(),
 	}
 	if r := s.reglageDemarrage(); r.Disponible() {
-		e.DemarrageDisponible = true
+		e.WowDisponible = true
 		if actif, err := r.Actif(); err == nil {
-			e.Demarrage = actif
+			e.WowActif = actif
 		}
 	}
 	if s.reglagesOK {

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -16,7 +17,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"calimehv-raccourci/internal/appli"
+	"calimehv-raccourci/internal/demarrage"
 	"calimehv-raccourci/internal/i18n"
+	"calimehv-raccourci/internal/veille"
 )
 
 // frontendFiles holds the static page (HTML, CSS and JS: no npm, no external resource).
@@ -30,8 +33,9 @@ var Version = "dev"
 
 // App is the object the page calls. Each method is a thin call to internal/appli.
 type App struct {
-	ctx context.Context
-	svc *appli.Service
+	ctx    context.Context
+	svc    *appli.Service
+	config string // config folder: holds preferences.json (the game folder the watch looks for)
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -39,6 +43,27 @@ func (a *App) startup(ctx context.Context) {
 	// While the window is open, a rewrite of the game's saved files sends the data by itself (see
 	// internal/appli/surveillance.go). Started once; it stops when the program closes.
 	go a.svc.Surveiller(a.notifier)
+	// With the box "open and close with WoW" ticked, the window closes after WoW is closed (see internal/veille).
+	go veille.SurveillerFermeture(a.fermeture())
+}
+
+// fermeture gives the window's close watch the calls it needs. Each one only reads.
+func (a *App) fermeture() veille.FermetureDeps {
+	return veille.FermetureDeps{
+		Case: a.svc.WowCoche,
+		WowOuvert: func() bool {
+			return veille.WowOuvert(appli.DossierJeuMemorise(a.config))
+		},
+		PretPourFermer: a.svc.PretPourFermer,
+		EchecEnvoi:     a.svc.EchecEnvoi,
+		Quitter: func() {
+			if a.ctx != nil {
+				runtime.Quit(a.ctx)
+			}
+		},
+		Attendre:   time.Sleep,
+		Maintenant: time.Now,
+	}
 }
 
 // notifier tells the page that the state changed (a step moved, the send ended).
@@ -93,10 +118,10 @@ func (a *App) ChangerEnvoiAuto(actif bool) appli.Etat {
 	return a.svc.ChangerEnvoiAuto(actif)
 }
 
-// ChangerDemarrage turns the start with the computer on or off (off by default). Only the registry value of this
-// program changes; nothing is sent.
-func (a *App) ChangerDemarrage(actif bool) appli.Etat {
-	return a.svc.ChangerDemarrage(actif)
+// ChangerWow turns "open and close with WoW" on or off (off by default). Only the registry value of this program
+// changes, and the watch starts when it is turned on; nothing is sent.
+func (a *App) ChangerWow(actif bool) appli.Etat {
+	return a.svc.ChangerWow(actif)
 }
 
 // ActualiserReglages reads the boxes and characters again (focus, every 30 s). Nothing is written.
@@ -146,6 +171,16 @@ func (a *App) CopierRapport() bool {
 	return err == nil
 }
 
+// modeVeille tells whether the program was started as the watch (CalimeHV.exe --veille).
+func modeVeille() bool {
+	for _, a := range os.Args[1:] {
+		if a == demarrage.ArgumentVeille {
+			return true
+		}
+	}
+	return false
+}
+
 func main() {
 	exe, err := os.Executable()
 	if err != nil {
@@ -155,17 +190,26 @@ func main() {
 	if err != nil {
 		log.Fatal("dossier de configuration introuvable")
 	}
+	// The watch has no window and reads nothing but the Run key and the list of running programs. It is handled
+	// before anything else: no settings are read, nothing is sent, and the game is not touched.
+	if modeVeille() {
+		veille.ExecuterVeille(exe, func() string { return appli.DossierJeuMemorise(config) })
+		return
+	}
 	page, err := fs.Sub(frontendFiles, "frontend/dist")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	app := &App{svc: appli.Nouveau(exe, config, langueSysteme())}
+	app := &App{svc: appli.Nouveau(exe, config, langueSysteme()), config: config}
 	app.svc.DefinirVersion(Version)
-	// A program that is set to start with the computer may have been moved or downloaded again: its path is written again.
+	// A program that is set to open with WoW may have been moved, downloaded again or be an older version: its value
+	// is written again, and the watch starts if it does not run.
 	if err := app.svc.RafraichirDemarrage(); err != nil {
-		log.Printf("lancement au démarrage non mis à jour")
+		log.Printf("ouverture avec WoW non mise à jour")
 	}
+	// This window marks itself open, so the watch does not open a second one.
+	veille.TenirFenetre()
 	err = wails.Run(&options.App{
 		Title:     "CalimeHV",
 		Width:     760,
