@@ -17,7 +17,7 @@ import (
 	"sync"
 	"testing"
 
-	"calimehv-raccourci/internal/bloc"
+	"calimehv-raccourci/internal/reglages"
 	"calimehv-raccourci/internal/serveur"
 )
 
@@ -166,17 +166,15 @@ func TestMiseAJourProgrammeGardeLesReglages(t *testing.T) {
 	if e.MiseAJour.Erreur {
 		t.Fatalf("erreur : %q", e.MiseAJour.Message)
 	}
+	// The installed program is the published file, byte for byte (same sha256).
 	got, err := os.ReadFile(exe)
-	if err != nil || !bytes.HasPrefix(got, nouveau) {
-		t.Fatalf("le nouveau programme n'est pas en place : %v", err)
+	if err != nil || !bytes.Equal(got, nouveau) || sommeHex(got) != sommeHex(nouveau) {
+		t.Fatalf("le nouveau programme n'est pas en place, ou pas identique au publié : %v", err)
 	}
-	js, err := bloc.Read(exe)
-	if err != nil {
-		t.Fatalf("bloc de réglages absent : %v", err)
-	}
-	var r map[string]any
-	if json.Unmarshal(js, &r) != nil || r["acces"] != jetonTest || r["serveur"] != srv.URL {
-		t.Errorf("réglages du membre non gardés : %s", js)
+	// Its settings come from the copy in the config folder, which the update kept.
+	r, err := reglages.Charger(config, exe)
+	if err != nil || r.Acces != jetonTest || r.Serveur != srv.URL {
+		t.Errorf("réglages du membre non gardés : %v %+v", err, r)
 	}
 	if ancien, err := os.ReadFile(exe + ".ancien"); err != nil || string(ancien) != "ancien programme" {
 		t.Errorf("l'ancien programme n'est pas gardé pour le retour arrière")

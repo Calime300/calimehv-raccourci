@@ -20,7 +20,6 @@ import (
 	"strconv"
 	"strings"
 
-	"calimehv-raccourci/internal/bloc"
 	"calimehv-raccourci/internal/fichier"
 	"calimehv-raccourci/internal/jeu"
 	"calimehv-raccourci/internal/serveur"
@@ -101,22 +100,19 @@ func VerifierPublication(donnees []byte, p serveur.Publication) error {
 	return nil
 }
 
-// PreparerProgramme writes the new program next to the running one (exe + ".nouveau"), with the settings block
-// given at its end. The running program is not touched. It returns the path of the new file.
-func PreparerProgramme(exe string, nouveau, reglages []byte) (string, error) {
+// PreparerProgramme writes the new program next to the running one (exe + ".nouveau"). The bytes are the downloaded
+// program as they are: nothing is added, so the file is the same for every member. The running program is not
+// touched. It returns the path of the new file.
+func PreparerProgramme(exe string, nouveau []byte) (string, error) {
 	chemin := exe + suffixeNouveau
 	if err := os.WriteFile(chemin, nouveau, 0o755); err != nil {
 		return "", errors.New("Le nouveau programme ne peut pas être écrit à côté de l'ancien.")
 	}
-	if err := bloc.Append(chemin, chemin, reglages); err != nil {
+	// Read it back: it must hold exactly the downloaded bytes.
+	relu, err := os.ReadFile(chemin)
+	if err != nil || !bytes.Equal(relu, nouveau) {
 		_ = os.Remove(chemin)
-		return "", errors.New("Le réglage du nouveau programme ne peut pas être ajouté.")
-	}
-	// Read the block back: it must be the member's settings, and the program part must be the downloaded one.
-	js, err := bloc.Read(chemin)
-	if err != nil || !bytes.Equal(js, reglages) {
-		_ = os.Remove(chemin)
-		return "", errors.New("Le nouveau programme n'a pas gardé les réglages. Rien n'a été remplacé.")
+		return "", errors.New("Le nouveau programme écrit ne correspond pas au fichier reçu. Rien n'a été remplacé.")
 	}
 	return chemin, nil
 }

@@ -652,8 +652,8 @@ func (s *Service) lireMisesAJour(c *serveur.Client) {
 	s.maj.lu = true
 }
 
-// MettreAJourProgramme replaces this program by the published one, after a click. The settings block of the
-// member is kept. Nothing is replaced unless the download has the announced sha256 and size.
+// MettreAJourProgramme replaces this program by the published one, after a click. The member's settings are kept
+// in the config folder. Nothing is replaced unless the download has the announced sha256 and size.
 func (s *Service) MettreAJourProgramme() Etat {
 	s.mu.Lock()
 	pub := s.maj.versions.Programme[systemeCourant()]
@@ -690,15 +690,15 @@ func (s *Service) MettreAJourProgramme() Etat {
 	return s.etatLocked()
 }
 
-// installerProgramme downloads the program, checks it, and puts it in place of exe.
+// installerProgramme downloads the program, checks it, and puts it in place of exe. The settings copy must be in
+// the config folder before the program is replaced: the new program keeps the member's settings from it.
 func installerProgramme(exe, config string, pub serveur.Publication) error {
 	r, err := reglages.Charger(config, exe)
 	if err != nil {
 		return err
 	}
-	js, err := json.Marshal(r)
-	if err != nil {
-		return errors.New("Réglages impossibles à préparer pour la mise à jour.")
+	if err := reglages.VerifierCopie(config); err != nil {
+		return err
 	}
 	c, err := serveur.Nouveau(r.Serveur, r.Acces)
 	if err != nil {
@@ -711,7 +711,7 @@ func installerProgramme(exe, config string, pub serveur.Publication) error {
 	if err := miseajour.VerifierPublication(donnees, pub); err != nil {
 		return err
 	}
-	staged, err := miseajour.PreparerProgramme(exe, donnees, js)
+	staged, err := miseajour.PreparerProgramme(exe, donnees)
 	if err != nil {
 		return err
 	}

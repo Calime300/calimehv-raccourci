@@ -43,6 +43,17 @@ func TestNombreDeParametresIdentique(t *testing.T) {
 	}
 }
 
+// The message shown when the program has no settings is translated in both languages.
+func TestMessageDezipper(t *testing.T) {
+	fr := "Dézippe tout le dossier puis relance CalimeHV."
+	if got := Traduire(fr, EN); got != "Unzip the whole folder, then restart CalimeHV." {
+		t.Errorf("en : %q", got)
+	}
+	if got := Traduire(fr, FR); got != fr {
+		t.Errorf("fr : %q", got)
+	}
+}
+
 func TestLangue(t *testing.T) {
 	if Langue("fr-FR") != FR || Langue("en-US") != EN || Langue("") != EN || Langue("de-DE") != EN {
 		t.Errorf("Langue mal lue")

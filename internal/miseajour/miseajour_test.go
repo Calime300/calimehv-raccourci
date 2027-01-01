@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"calimehv-raccourci/internal/bloc"
 	"calimehv-raccourci/internal/serveur"
 )
 
@@ -293,37 +292,23 @@ func TestInstallerAddonRetourArriere(t *testing.T) {
 	}
 }
 
-func TestPreparerProgrammeGardeLeBloc(t *testing.T) {
+// The new program is the downloaded bytes, exactly: nothing is added at its end.
+func TestPreparerProgrammeEcritOctetPourOctet(t *testing.T) {
 	dossier := t.TempDir()
 	exe := filepath.Join(dossier, "CalimeHV.exe")
 	ecrire(t, exe, "ancien programme")
-	reglages := []byte(`{"format":1,"serveur":"https://serveur.exemple.fr","acces":"jeton","boites":{"stock":true}}`)
+	publie := []byte("NOUVEAU PROGRAMME")
 
-	chemin, err := PreparerProgramme(exe, []byte("NOUVEAU PROGRAMME"), reglages)
+	chemin, err := PreparerProgramme(exe, publie)
 	if err != nil {
 		t.Fatalf("préparation : %v", err)
 	}
-	js, err := bloc.Read(chemin)
-	if err != nil || !bytes.Equal(js, reglages) {
-		t.Errorf("bloc de réglages non gardé : %v", err)
-	}
 	donnees, _ := os.ReadFile(chemin)
-	if !bytes.HasPrefix(donnees, []byte("NOUVEAU PROGRAMME")) {
-		t.Errorf("le programme téléchargé n'est pas au début du fichier")
+	if !bytes.Equal(donnees, publie) {
+		t.Errorf("le fichier préparé n'est pas le fichier publié : %q", donnees)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "ancien programme" {
 		t.Errorf("le programme en cours a été touché")
-	}
-}
-
-func TestPreparerProgrammeRefuseReglagesAbimes(t *testing.T) {
-	dossier := t.TempDir()
-	exe := filepath.Join(dossier, "CalimeHV.exe")
-	if _, err := PreparerProgramme(exe, []byte("x"), []byte("pas du json")); err == nil {
-		t.Fatal("réglages invalides acceptés")
-	}
-	if _, err := os.Stat(exe + suffixeNouveau); !os.IsNotExist(err) {
-		t.Errorf("un fichier « nouveau » est resté")
 	}
 }
 

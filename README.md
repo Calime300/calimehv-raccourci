@@ -5,13 +5,22 @@ membre, et installe ou met à jour l'addon CalimeHV.
 
 ## Le programme
 
-Il se télécharge depuis son compte sur le site, dans un zip (`CalimeHV-programme.zip`) à dézipper avant de le lancer. Il est déjà réglé (adresse et accès sont à la fin du fichier). Au lancement il
-lit et montre, sans rien écrire ni envoyer.
+Il se télécharge depuis son compte sur le site, dans un zip (`CalimeHV-programme.zip`) à dézipper en entier avant de le
+lancer. Le zip contient deux fichiers : le programme, identique pour tous, et `CalimeHV-reglages.json` (adresse, accès,
+cases), à garder à côté du programme. Au lancement il lit ce fichier, puis garde sa copie dans le dossier de
+configuration du PC. Il lit et montre, sans rien écrire ni envoyer.
+
+Sans réglages (zip non dézippé, fichier manquant), il dit « Dézippe tout le dossier puis relance CalimeHV. » et n'envoie
+rien. Un programme d'avant ce changement, qui porte ses réglages à la fin, marche toujours.
 
 - **Cases et personnages** : les mêmes que sur le site, enregistrés au clic. Seuls les personnages déjà connectés avec
   l'addon apparaissent.
-- **Retéléchargé** : un programme qui porte un autre accès que les réglages gardés sur le PC les remplace, et tout
-  est renvoyé au prochain envoi. Ne relance pas un ancien exe : il reprendrait la main.
+- **Retéléchargé** : un fichier de réglages à côté du programme qui porte une autre adresse ou un autre accès que la
+  copie gardée sur le PC la remplace, et tout est renvoyé au prochain envoi. Ne relance pas un ancien exe : il
+  reprendrait la main.
+- **Mise à jour du programme** : le nouveau programme est le fichier publié, identique octet pour octet. Il n'ajoute
+  rien à la fin. Avant de remplacer l'ancien, il vérifie que la copie des réglages est bien écrite ; sinon il ne
+  remplace rien et le dit.
 - **Envoyer** : envoie les données du jeu. L'addon recueille tout ; le programme et le site choisissent ce qui part.
   Envoyer n'écrit rien dans le jeu.
 - **Envoyer automatiquement** (case en haut de la fenêtre, cochée par défaut) : tant que le programme est ouvert, un
