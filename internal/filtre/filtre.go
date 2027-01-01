@@ -7,7 +7,10 @@ import (
 	"calimehv-raccourci/internal/serveur"
 )
 
-// partiesParCase gives the saved parts of each box. "identite" is always sent for a checked character.
+// partiesToujours are sent for every checked character, whatever the boxes: they depend on no box.
+var partiesToujours = []string{"identite", "talents"}
+
+// partiesParCase gives the saved parts of each box.
 var partiesParCase = []struct {
 	cochee func(serveur.Boites) bool
 	parts  []string
@@ -18,7 +21,7 @@ var partiesParCase = []struct {
 	{func(b serveur.Boites) bool { return b.Metiers }, []string{"metiers", "recettes", "horsListe", "recharges"}},
 }
 
-// Parties returns the names of the saved parts allowed by the checked boxes (identite not included).
+// Parties returns the names of the saved parts allowed by the checked boxes (partiesToujours not included).
 func Parties(boites serveur.Boites) []string {
 	var res []string
 	for _, p := range partiesParCase {
@@ -30,7 +33,7 @@ func Parties(boites serveur.Boites) []string {
 }
 
 // Filtrer returns a new CalimeHVDB table with format 1 and the checked characters only.
-// Each character keeps its identite and the parts of the checked boxes. The data is copied, never changed.
+// Each character keeps its identite and talents, and the parts of the checked boxes. The data is copied, never changed.
 func Filtrer(db *lua.Table, coches map[string]bool, boites serveur.Boites) *lua.Table {
 	sortie := lua.NouvelleTable()
 	sortie.Set("format", int64(1))
@@ -49,8 +52,10 @@ func Filtrer(db *lua.Table, coches map[string]bool, boites serveur.Boites) *lua.
 			continue
 		}
 		nouveau := lua.NouvelleTable()
-		if identite := perso.Get("identite"); identite != nil {
-			nouveau.Set("identite", lua.Copie(identite))
+		for _, partie := range partiesToujours {
+			if valeur := perso.Get(partie); valeur != nil {
+				nouveau.Set(partie, lua.Copie(valeur))
+			}
 		}
 		for _, partie := range parties {
 			if valeur := perso.Get(partie); valeur != nil {
