@@ -1,0 +1,35 @@
+# Builds the Windows program from the public source, so that the published file can be checked (and later signed).
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Program version, for example 1.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test and build
+        env:
+          # The tag "v1.2.0" gives the version "1.2.0".
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          sh build.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalimeHV-windows
+          path: build/CalimeHV.exe
+          if-no-files-found: error

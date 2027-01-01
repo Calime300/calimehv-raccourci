@@ -47,3 +47,35 @@ docker run --rm --cpus 3 -e GOTOOLCHAIN=auto -v "${PWD}:/src" -w /src golang:1.2
 
 Le résultat est `build/CalimeHV.exe`. L'icône vient de `winres/` (`rsrc_windows_amd64.syso`). Sur un Mac :
 `./build-mac.sh 1.0.0` (jamais essayé). `testdata/demo/README.md` explique comment essayer avec des données inventées.
+
+## About (English)
+
+CalimeHV is a small Windows companion program for a World of Warcraft guild. It sends the auction and character data a
+member chooses to the guild's own server, and installs or updates the CalimeHV addon. It does not automate anything in
+the game, and writes in the game folder only inside the addon's own folder, after a click.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+*Signing is being requested: the programs published so far are not signed yet.*
+
+- Committer and reviewer: [Calime300](https://github.com/Calime300)
+- Approver: [Calime300](https://github.com/Calime300)
+
+## Privacy policy
+
+The program connects only to the server written in its settings file, run by the guild's organiser.
+
+- **At start:** it asks the server for the published versions and the member's upload settings.
+- **Sent to the server:** according to the member's boxes, stock, auctions on sale, gold, professions and Auctionator
+  price scans, for the characters the member ticked.
+- **When:** on a click on « Envoyer », and also automatically (box « Envoyer automatiquement », ticked by default)
+  when the game rewrites its saved files while the program is open. Untick the box to send only on a click.
+- **Kept on the PC:** the settings (with the member's key) and the window's choices, in the user's config folder
+  (`%APPDATA%\CalimeHV` on Windows).
+- **System change:** only if the member ticks « Lancer au démarrage de l'ordinateur », a value is added to the
+  current user's Windows startup list. It is off by default.
+- **Uninstall:** untick that box, then delete the program, its settings file, `%APPDATA%\CalimeHV` and the game's
+  `Interface/AddOns/CalimeHV` folder.
