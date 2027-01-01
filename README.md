@@ -19,6 +19,8 @@ lit et montre, sans rien écrire ni envoyer.
   ne fait que lire la date et la taille des fichiers (toutes les 2 secondes) et n'écrit rien dans le jeu. Le lancer
   n'envoie rien ; un changement déjà présent au lancement n'est pas envoyé. Un envoi raté n'est pas refait en boucle :
   le prochain `/reload` ou « Envoyer » recommence. Case décochée : rien ne part sans « Envoyer ». Le choix reste sur ce PC.
+- **Lancer au démarrage de l'ordinateur** (case au-dessus d'« Envoyer automatiquement », décochée par défaut, Windows) :
+  CalimeHV s'ouvre quand la session Windows s'allume. Le choix est dans le registre de ce PC, et rien n'est envoyé au lancement.
 - **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
   taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».

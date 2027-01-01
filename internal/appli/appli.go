@@ -125,6 +125,9 @@ type Etat struct {
 	MiseAJour     MiseAJourVue   `json:"miseAJour"`
 	Guilde        GuildeVue      `json:"guilde"`    // guild recipes button (addon area)
 	EnvoiAuto     bool           `json:"envoiAuto"` // automatic send on: a /reload or logout sends while the program is open
+	// Start with the computer: DemarrageDisponible is false on systems without it (the card is then hidden).
+	DemarrageDisponible bool `json:"demarrageDisponible"`
+	Demarrage           bool `json:"demarrage"` // the value is in the Run key of this PC (read each time)
 }
 
 // Service keeps the state of the window between two calls.
@@ -162,6 +165,9 @@ type Service struct {
 	reglagesOK      bool
 	enregistrements int // saves running now: a refresh started before or during one is dropped
 	versionRegl     int // changes of the settings so far: a refresh that sees a change is dropped
+
+	// Start with the computer: the registry choice (see demarrage.go). Nil means the real registry.
+	demarrage ReglageDemarrage
 }
 
 // DossierConfig returns the config folder: the environment variable when set, else the user's folder.
@@ -174,7 +180,7 @@ func DossierConfig() (string, error) {
 
 // Nouveau creates the service. exe is the program's own file (it holds the settings block), config its config folder.
 func Nouveau(exe, config, langueSysteme string) *Service {
-	s := &Service{exe: exe, config: config, etapes: map[string]string{}, lignes: map[string]string{}}
+	s := &Service{exe: exe, config: config, etapes: map[string]string{}, lignes: map[string]string{}, demarrage: registreDemarrage}
 	// An old program left by an update is removed here, once it is no longer running.
 	miseajour.NettoyerAncien(exe)
 	s.prefs = lirePrefs(config)
@@ -552,6 +558,12 @@ func (s *Service) etatLocked() Etat {
 		Comptes:       s.comptes,
 		CompteChoisi:  s.prefs.Compte,
 		EnvoiAuto:     s.envoiAutoLocked(),
+	}
+	if r := s.reglageDemarrage(); r.Disponible() {
+		e.DemarrageDisponible = true
+		if actif, err := r.Actif(); err == nil {
+			e.Demarrage = actif
+		}
 	}
 	if s.reglagesOK {
 		e.ReglagesLus = true

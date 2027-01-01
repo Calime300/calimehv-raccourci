@@ -93,6 +93,12 @@ func (a *App) ChangerEnvoiAuto(actif bool) appli.Etat {
 	return a.svc.ChangerEnvoiAuto(actif)
 }
 
+// ChangerDemarrage turns the start with the computer on or off (off by default). Only the registry value of this
+// program changes; nothing is sent.
+func (a *App) ChangerDemarrage(actif bool) appli.Etat {
+	return a.svc.ChangerDemarrage(actif)
+}
+
 // ActualiserReglages reads the boxes and characters again (focus, every 30 s). Nothing is written.
 func (a *App) ActualiserReglages() appli.Etat {
 	return a.svc.ActualiserReglages()
@@ -156,6 +162,10 @@ func main() {
 
 	app := &App{svc: appli.Nouveau(exe, config, langueSysteme())}
 	app.svc.DefinirVersion(Version)
+	// A program that is set to start with the computer may have been moved or downloaded again: its path is written again.
+	if err := app.svc.RafraichirDemarrage(); err != nil {
+		log.Printf("lancement au démarrage non mis à jour")
+	}
 	err = wails.Run(&options.App{
 		Title:     "CalimeHV",
 		Width:     760,

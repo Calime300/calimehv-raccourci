@@ -105,6 +105,12 @@ var (
 		{"Impossible de mémoriser le réglage de l'envoi automatique.",
 			"Cannot remember the automatic send setting."},
 
+		// Start with the computer (internal/appli/demarrage.go)
+		{"Le lancement au démarrage n'est pas disponible sur ce système.",
+			"Starting with the computer is not available on this system."},
+		{"Impossible de changer le lancement au démarrage de l'ordinateur.",
+			"Cannot change starting with the computer."},
+
 		// The send (internal/envoi)
 		{"Réglages reçus du serveur.", "Settings received from the server."},
 		{"Compte utilisé : {}", "Account used: {}"},
