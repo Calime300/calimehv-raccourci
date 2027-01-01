@@ -19,16 +19,8 @@ lit et montre, sans rien écrire ni envoyer.
   ne fait que lire la date et la taille des fichiers (toutes les 2 secondes) et n'écrit rien dans le jeu. Le lancer
   n'envoie rien ; un changement déjà présent au lancement n'est pas envoyé. Un envoi raté n'est pas refait en boucle :
   le prochain `/reload` ou « Envoyer » recommence. Case décochée : rien ne part sans « Envoyer ». Le choix reste sur ce PC.
-- **Ouvrir et fermer avec WoW** (case au-dessus d'« Envoyer automatiquement », décochée par défaut, Windows) :
-  CalimeHV s'ouvre quand tu lances WoW et se ferme quand tu le quittes. Une petite veille, sans fenêtre, démarre avec
-  Windows. Elle regarde la liste des programmes en cours toutes les 5 secondes : elle ne lit ni la mémoire du jeu,
-  ni ses fichiers. Elle ouvre la fenêtre quand `Wow.exe` passe de fermé à ouvert (pas de seconde fenêtre si une est
-  déjà ouverte ; au premier tour, rien). Le programme ne se ferme qu'une fois la case cochée, si la fenêtre a vu WoW
-  ouvert, si WoW est fermé depuis 10 secondes, et si rien n'est en cours d'envoi ou de mise à jour. Un envoi raté
-  garde la fenêtre ouverte pour que tu voies l'erreur. Fermer la fenêtre pendant le jeu ne la rouvre pas avant le
-  prochain lancement de WoW. Le dossier du jeu mémorisé sert à reconnaître WoW ; sans lui, le nom du programme suffit.
-  Le choix est dans le registre de ce PC (valeur « CalimeHV » = le programme avec `--veille`). Cocher la case
-  démarre la veille tout de suite ; la décocher l'arrête. Rien n'est envoyé par ce réglage.
+- **Lancer au démarrage de l'ordinateur** (case au-dessus d'« Envoyer automatiquement », décochée par défaut, Windows) :
+  CalimeHV s'ouvre quand la session Windows s'allume. Le choix est dans le registre de ce PC, et rien n'est envoyé au lancement.
 - **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
   taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».

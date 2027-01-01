@@ -56,8 +56,8 @@ var RECEPTION_EN = {
       casesNote: "Chaque clic est enregistré tout de suite sur le serveur, comme sur le site. Rien ne part du jeu avant « Envoyer » ou, si l'envoi automatique est coché et le programme ouvert, avant le prochain /reload ou la prochaine déconnexion.",
       envoiAuto: "Envoyer automatiquement",
       envoiAutoLigne: "Quand le programme est ouvert, chaque /reload ou déconnexion envoie tes données tout seul.",
-      wow: "Ouvrir et fermer avec WoW",
-      wowLigne: "CalimeHV s'ouvre quand tu lances WoW et se ferme quand tu le quittes. Une petite veille, sans fenêtre, démarre avec Windows.",
+      demarrage: "Lancer au démarrage de l'ordinateur",
+      demarrageLigne: "CalimeHV s'ouvre tout seul quand tu allumes ta session Windows.",
       personnages: "Personnages à envoyer",
       pasDePersonnages: "Pas encore de personnages. Connecte un personnage avec l’addon, puis clique sur « Envoyer » (ou fais /reload : l'envoi automatique le fait s'il est coché).",
       maj: "Mises à jour", majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
@@ -86,8 +86,8 @@ var RECEPTION_EN = {
       casesNote: "Each click is saved on the server at once, as on the site. Nothing leaves the game before “Send” or, if automatic sending is on and the program is open, before the next /reload or log out.",
       envoiAuto: "Send automatically",
       envoiAutoLigne: "While the program is open, each /reload or log out sends your data by itself.",
-      wow: "Open and close with WoW",
-      wowLigne: "CalimeHV opens when you start WoW and closes when you quit it. A small watcher, with no window, starts with Windows.",
+      demarrage: "Start when the computer starts",
+      demarrageLigne: "CalimeHV opens by itself when you turn on your Windows session.",
       personnages: "Characters to send",
       pasDePersonnages: "No characters yet. Log in a character with the addon, then click “Send” (or type /reload: automatic sending does it if it is on).",
       maj: "Updates", majProgNouv: "Newer program version:", majProgBtn: "Update the program",
@@ -139,8 +139,8 @@ var RECEPTION_EN = {
     el("btn-choisir").textContent = t("choisir");
     el("t-envoi-auto").textContent = t("envoiAuto");
     el("t-envoi-auto-ligne").textContent = t("envoiAutoLigne");
-    el("t-wow").textContent = t("wow");
-    el("t-wow-ligne").textContent = t("wowLigne");
+    el("t-demarrage").textContent = t("demarrage");
+    el("t-demarrage-ligne").textContent = t("demarrageLigne");
     el("t-cases").textContent = t("cases");
     el("t-cases-note").textContent = t("casesNote");
     el("t-personnages").textContent = t("personnages");
@@ -180,8 +180,8 @@ var RECEPTION_EN = {
     el("btn-rapport").hidden = !e.erreur;
     el("envoi-auto").checked = !!e.envoiAuto;
     // The start-with-computer box is hidden where the system has no such choice.
-    el("carte-wow").hidden = !e.wowDisponible;
-    el("wow").checked = !!e.wowActif;
+    el("carte-demarrage").hidden = !e.demarrageDisponible;
+    el("demarrage").checked = !!e.demarrage;
     el("btn-reessayer").hidden = e.lu || e.occupe;
     el("statut").textContent = e.lu ? t("pretLu") : t("pasLu");
 
@@ -465,8 +465,8 @@ var RECEPTION_EN = {
     el("envoi-auto").addEventListener("change", function () {
       api().ChangerEnvoiAuto(el("envoi-auto").checked).then(afficher);
     });
-    el("wow").addEventListener("change", function () {
-      api().ChangerWow(el("wow").checked).then(afficher);
+    el("demarrage").addEventListener("change", function () {
+      api().ChangerDemarrage(el("demarrage").checked).then(afficher);
     });
     el("btn-envoyer").addEventListener("click", function () {
       el("btn-envoyer").disabled = true;
