@@ -75,7 +75,7 @@ var RECEPTION_EN = {
       statutEchec: "Échec de l'envoi", statutPasLu: "Envoi impossible pour l'instant", separateur: " : ",
       guilde: "Recettes de guilde",
       guildeNote: "Copie les recettes de la guilde dans l'addon CalimeHV (fichier Guilde.lua). L'addon doit être installé. Après le clic, tape /reload dans le jeu.",
-      guildeBouton: "Mettre à jour les recettes de guilde"
+      guildeBouton: "Mettre à jour les recettes de guilde", guildeDernier: "Dernière mise à jour :"
     },
     en: {
       sousTitre: "Sends your data to the guild server", langue: "Language", jeu: "Game folder",
@@ -105,7 +105,7 @@ var RECEPTION_EN = {
       statutEchec: "Send failed", statutPasLu: "Cannot send for now", separateur: ": ",
       guilde: "Guild recipes",
       guildeNote: "Copies the guild recipes into the CalimeHV addon (file Guilde.lua). The addon must be installed. After the click, type /reload in the game.",
-      guildeBouton: "Update the guild recipes"
+      guildeBouton: "Update the guild recipes", guildeDernier: "Last update:"
     }
   };
 
@@ -408,6 +408,7 @@ var RECEPTION_EN = {
     var bouton = el("btn-guilde");
     bouton.textContent = t("guildeBouton");
     bouton.disabled = !!g.occupe || !!(etat && etat.occupe);
+    el("guilde-dernier").textContent = t("guildeDernier") + " " + dateEnvoi(g.dernier);
     var message = el("guilde-message");
     message.textContent = g.message || "";
     message.hidden = !g.message;

@@ -65,6 +65,7 @@ type GuildeVue struct {
 	Occupe  bool   `json:"occupe"`  // a download and write is running
 	Message string `json:"message"` // one line for the member ("" for none)
 	Erreur  bool   `json:"erreur"`
+	Dernier int64  `json:"dernier"` // last successful update, in seconds since 1970 (0 for never)
 }
 
 // majEtat is the update state kept between two calls of the window.
@@ -88,6 +89,8 @@ type Prefs struct {
 	Compte     string `json:"compte"` // the game account folder the member chose ("" when none)
 	// EnvoiAuto is the automatic send (see surveillance.go). nil (no saved choice) means on.
 	EnvoiAuto *bool `json:"envoi_auto,omitempty"`
+	// GuildeDernier is when the guild recipes were last written on this PC (seconds since 1970, 0 for never).
+	GuildeDernier int64 `json:"guilde_dernier,omitempty"`
 }
 
 // PersonneVue is one character line of the window.
@@ -588,7 +591,7 @@ func (s *Service) etatLocked() Etat {
 		})
 	}
 	e.MiseAJour = s.miseAJourLocked()
-	e.Guilde = GuildeVue{Occupe: s.guildeEnCours, Message: s.t(s.guildeMsg), Erreur: s.guildeErreur}
+	e.Guilde = GuildeVue{Occupe: s.guildeEnCours, Message: s.t(s.guildeMsg), Erreur: s.guildeErreur, Dernier: s.prefs.GuildeDernier}
 	return e
 }
 
@@ -769,9 +772,12 @@ func (s *Service) InstallerAddon() Etat {
 		s.maj.message = "Addon CalimeHV installé ou mis à jour."
 		s.guildeMsg, s.guildeErreur = "", false
 		if errGuilde != nil {
+			// The new addon may have replaced Guilde.lua: the old date no longer tells the truth.
+			s.noterGuildeLocked(0)
 			s.guildeMsg, s.guildeErreur = masquer(errGuilde.Error(), acces)+
 				" L'addon est bien installé : clique sur « Mettre à jour les recettes de guilde » pour réessayer.", true
 		} else {
+			s.noterGuildeLocked(time.Now().Unix())
 			s.guildeMsg, s.guildeErreur = "Recettes mises à jour. Tape /reload dans le jeu.", false
 		}
 	}
@@ -817,9 +823,17 @@ func (s *Service) MettreAJourGuilde() Etat {
 	if err != nil {
 		s.guildeMsg, s.guildeErreur = masquer(err.Error(), acces), true
 	} else {
+		s.noterGuildeLocked(time.Now().Unix())
 		s.guildeMsg, s.guildeErreur = "Recettes mises à jour. Tape /reload dans le jeu.", false
 	}
 	return s.etatLocked()
+}
+
+// noterGuildeLocked remembers when the guild recipes were last written. A failed save only loses the date after a
+// restart: the recipes themselves are already written. Caller holds s.mu.
+func (s *Service) noterGuildeLocked(quand int64) {
+	s.prefs.GuildeDernier = quand
+	_ = ecrirePrefs(s.config, s.prefs)
 }
 
 // guildeDepuisServeur reads the settings, then downloads the guild recipes and writes them. Caller holds no lock.
