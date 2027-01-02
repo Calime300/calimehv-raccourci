@@ -132,8 +132,25 @@
     .echec { color: var(--red); font-weight: 700; }
     .en_cours { color: var(--blue); font-weight: 700; }
     .attente { color: var(--muted); }
-    .maj ul li { margin: 6px 0; }
-    .maj ul li small { color: var(--muted); }
+    /* Update cards: version, progress of the download, then the result. */
+    .maj-version { margin: 0 0 10px; color: var(--muted); }
+    .maj-suivi { margin-bottom: 10px; }
+    .maj-suivi strong { color: var(--blue); }
+    .maj-suivi .barre-envoi span { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+    .maj-suivi.attendre .barre-envoi span {
+      width: 100%; background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .22) 0 6px, transparent 6px 12px);
+      background-size: 24px 24px; animation: rayures-envoi 1s linear infinite;
+    }
+    .maj .avis { margin: 0 0 10px; }
+    .maj .btn.principal { min-height: 40px; font-size: 15px; }
+    .maj .btn + .ligne, .maj .avis + .ligne { margin-top: 10px; }
+    .maj.reussie { border-color: var(--green); }
+    .maj.reussie h2 { color: var(--green); }
+    .maj.ratee { border-color: var(--red); }
+    .maj.ratee h2 { color: var(--red); }
+    @media (prefers-reduced-motion: reduce) {
+      .maj-suivi .barre-envoi span { transition: none; animation: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -156,11 +173,31 @@
 
     <p id="message" class="avis message" role="status"></p>
 
-    <section class="carte attention maj" id="carte-maj" hidden>
-      <h2 id="t-maj"></h2>
-      <ul id="maj-liste"></ul>
-      <p id="maj-message" class="avis message" hidden></p>
-      <p id="maj-rechargement" class="avis bien" hidden></p>
+    <!-- One card for each update, shown only when there is something to say. -->
+    <section class="carte attention maj" id="carte-maj-programme" hidden>
+      <h2 id="t-maj-programme"></h2>
+      <p class="maj-version" id="maj-programme-version"></p>
+      <div class="maj-suivi" id="maj-programme-suivi" hidden>
+        <strong id="maj-programme-etape" role="status"></strong>
+        <div class="barre-envoi" id="maj-programme-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="maj-programme-etape"><span></span></div>
+      </div>
+      <p id="maj-programme-message" class="avis message" role="status" hidden></p>
+      <button id="btn-maj-programme" class="btn principal" type="button" hidden></button>
+    </section>
+
+    <section class="carte attention maj" id="carte-maj-addon" hidden>
+      <h2 id="t-maj-addon"></h2>
+      <p class="maj-version" id="maj-addon-version"></p>
+      <div class="maj-suivi" id="maj-addon-suivi" hidden>
+        <strong id="maj-addon-etape" role="status"></strong>
+        <div class="barre-envoi" id="maj-addon-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="maj-addon-etape"><span></span></div>
+      </div>
+      <p id="maj-addon-message" class="avis message" role="status" hidden></p>
+      <button id="btn-maj-addon" class="btn principal" type="button" hidden></button>
+      <div class="ligne" id="maj-auctionator" hidden>
+        <span id="maj-auctionator-texte"></span>
+        <button id="btn-auctionator" class="btn" type="button"></button>
+      </div>
     </section>
 
     <!-- Always open, near the top. app.js sets the colour class and the bar. -->

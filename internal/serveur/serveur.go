@@ -82,6 +82,8 @@ type Client struct {
 	Acces    string // never printed
 	HTTP     *http.Client
 	Identite Identite // sent on every request (see Identite)
+	// Suivi, when set, is told the bytes received while an answer is read (progress of a download).
+	Suivi func(recu int64)
 }
 
 // VerifierAdresse returns the server address without a trailing slash, or an error.
@@ -176,7 +178,11 @@ func (c *Client) demanderLimite(methode, chemin, typeCorps string, corps []byte,
 		return 0, nil, errors.New("Serveur injoignable ou délai dépassé. Vérifie l'adresse et que le serveur tourne.")
 	}
 	defer rep.Body.Close()
-	donnees, err := io.ReadAll(io.LimitReader(rep.Body, limite))
+	var corpsRecu io.Reader = rep.Body
+	if c.Suivi != nil {
+		corpsRecu = &compteur{source: rep.Body, suivi: c.Suivi}
+	}
+	donnees, err := io.ReadAll(io.LimitReader(corpsRecu, limite))
 	if err != nil {
 		return 0, nil, errors.New("Connexion coupée pendant la réponse du serveur.")
 	}
@@ -185,6 +191,20 @@ func (c *Client) demanderLimite(methode, chemin, typeCorps string, corps []byte,
 			"l'accès n'a pas été renvoyé.", rep.StatusCode)
 	}
 	return rep.StatusCode, donnees, nil
+}
+
+// compteur tells suivi how many bytes have been read so far.
+type compteur struct {
+	source io.Reader
+	recu   int64
+	suivi  func(recu int64)
+}
+
+func (c *compteur) Read(p []byte) (int, error) {
+	n, err := c.source.Read(p)
+	c.recu += int64(n)
+	c.suivi(c.recu)
+	return n, err
 }
 
 // erreurHTTP turns a refused answer into a short French message.

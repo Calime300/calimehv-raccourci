@@ -148,6 +148,33 @@ func TestMiseAJourProgrammeVersionEgaleRienNeSeTelecharge(t *testing.T) {
 	}
 }
 
+// The window is told each step of an update, and which of the two updates the message is about.
+func TestMiseAJourProgrammeAnnonceSesEtapes(t *testing.T) {
+	var demandes []string
+	nouveau := []byte("NOUVEAU PROGRAMME")
+	srv := faireServeurMaj(t, versionsJSON(nouveau, "1.3.0", nil, ""), nouveau, nil, &demandes)
+	defer srv.Close()
+
+	s := Nouveau(faireExe(t), faireConfig(t, srv.URL), "fr-FR")
+	s.DefinirVersion("1.2.0")
+	s.prefs.DossierJeu = faireJeu(t)
+	s.Rafraichir()
+	var etapes []string
+	s.DefinirNotifieur(func() {
+		v := s.Etat().MiseAJour
+		if v.Occupe && v.Cible == "programme" && (len(etapes) == 0 || etapes[len(etapes)-1] != v.Etape) {
+			etapes = append(etapes, v.Etape)
+		}
+	})
+	v := s.MettreAJourProgramme().MiseAJour
+	if v.Cible != "programme" || v.ProgrammeInstalle != "1.3.0" || v.Erreur {
+		t.Errorf("fin inattendue : %+v", v)
+	}
+	if got := strings.Join(etapes, " "); got != "telechargement installation" {
+		t.Errorf("étapes annoncées : %q", got)
+	}
+}
+
 func TestMiseAJourProgrammeGardeLesReglages(t *testing.T) {
 	var demandes []string
 	nouveau := []byte("NOUVEAU PROGRAMME")

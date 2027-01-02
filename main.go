@@ -39,6 +39,7 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	// While the window is open, a rewrite of the game's saved files sends the data by itself (see
 	// internal/appli/surveillance.go). Started once; it stops when the program closes.
+	a.svc.DefinirNotifieur(a.notifier)
 	go a.svc.Surveiller(a.notifier)
 }
 

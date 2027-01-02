@@ -60,12 +60,17 @@ var RECEPTION_EN = {
       demarrageLigne: "CalimeHV s'ouvre tout seul quand tu allumes ta session Windows.",
       personnages: "Personnages à envoyer",
       pasDePersonnages: "Pas encore de personnages. Connecte un personnage avec l’addon, puis clique sur « Envoyer » (ou fais /reload : l'envoi automatique le fait s'il est coché).",
-      maj: "Mises à jour", majProgNouv: "Nouvelle version du programme :", majProgBtn: "Mettre à jour le programme",
-      majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.", majAddonNouv: "Addon CalimeHV : mise à jour disponible.",
+      maj: "Mises à jour", majProgNouv: "Nouvelle version du programme", majProgBtn: "Mettre à jour le programme",
+      majProgFait: "Programme mis à jour", majProgRate: "La mise à jour du programme a échoué",
+      majProgRelance: "Ferme le programme puis relance-le pour utiliser la nouvelle version.",
+      majAddonAbsent: "CalimeHV (addon) : pas installé dans le jeu.", majAddonNouv: "Nouvelle version de l'addon",
+      majAddonFait: "Addon à jour", majAddonRate: "La mise à jour de l'addon a échoué", majAddonTitre: "Addon CalimeHV",
       majAddonInstaller: "Installer l'addon", majAddonMettre: "Mettre à jour l'addon",
+      majReessayer: "Réessayer", majTelechargement: "Téléchargement…", majInstallation: "Vérification et installation…",
+      majGuilde: "Mise à jour des recettes de guilde…",
       majAuctionator: "Auctionator n'est pas installé dans le jeu.", majAuctionatorBtn: "Ouvrir la page d'Auctionator",
       majNonLu: "Les mises à jour n'ont pas pu être lues : vérifie la connexion au serveur.",
-      majRechargement: "Addon mis à jour. Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon le lise.",
+      majRechargement: "Si le jeu est ouvert, tape /reload (ou déconnecte-toi) pour que l'addon soit lu.",
       etapes: "Détail de l'envoi", envoyer: "Envoyer", envoiEnCours: "Envoi en cours…", rapport: "Copier le rapport",
       reessayer: "Réessayer", rapportCopie: "Rapport copié.", rapportEchec: "Le rapport n'a pas pu être copié.",
       pretLu: "Coche ce que tu veux envoyer, puis clique sur « Envoyer » (si l'envoi automatique est coché, /reload ou déconnexion envoie tout seul).",
@@ -91,12 +96,17 @@ var RECEPTION_EN = {
       demarrageLigne: "CalimeHV opens by itself when you turn on your Windows session.",
       personnages: "Characters to send",
       pasDePersonnages: "No characters yet. Log in a character with the addon, then click “Send” (or type /reload: automatic sending does it if it is on).",
-      maj: "Updates", majProgNouv: "Newer program version:", majProgBtn: "Update the program",
-      majAddonAbsent: "CalimeHV (addon): not installed in the game.", majAddonNouv: "CalimeHV addon: an update is available.",
+      maj: "Updates", majProgNouv: "Newer program version", majProgBtn: "Update the program",
+      majProgFait: "Program updated", majProgRate: "The program update failed",
+      majProgRelance: "Close the program, then start it again to use the new version.",
+      majAddonAbsent: "CalimeHV (addon): not installed in the game.", majAddonNouv: "Newer addon version",
+      majAddonFait: "Addon up to date", majAddonRate: "The addon update failed", majAddonTitre: "CalimeHV addon",
       majAddonInstaller: "Install the addon", majAddonMettre: "Update the addon",
+      majReessayer: "Try again", majTelechargement: "Downloading…", majInstallation: "Checking and installing…",
+      majGuilde: "Updating the guild recipes…",
       majAuctionator: "Auctionator is not installed in the game.", majAuctionatorBtn: "Open the Auctionator page",
       majNonLu: "The updates could not be read: check the connection to the server.",
-      majRechargement: "Addon updated. If the game is open, type /reload (or log out) so the addon reads it.",
+      majRechargement: "If the game is open, type /reload (or log out) so the addon is read.",
       etapes: "Send details", envoyer: "Send", envoiEnCours: "Sending…", rapport: "Copy the report",
       reessayer: "Try again", rapportCopie: "Report copied.", rapportEchec: "The report could not be copied.",
       pretLu: "Tick what you want to send, then click “Send” (if automatic sending is on, /reload or log out sends by itself).",
@@ -148,7 +158,6 @@ var RECEPTION_EN = {
     el("t-personnages").textContent = t("personnages");
     el("perso-avertissement").textContent = textesCases().personnages_avertissement;
     el("perso-note").textContent = textesCases().personnage_decoche;
-    el("t-maj").textContent = t("maj");
     el("t-etapes").textContent = t("etapes");
     el("btn-rapport").textContent = t("rapport");
     el("btn-reessayer").textContent = t("reessayer");
@@ -345,65 +354,111 @@ var RECEPTION_EN = {
     });
   }
 
-  // Draws the update part. It is shown only when something is to do (a new version, the addon, Auctionator).
-  function dessinerMaj(m, occupe) {
-    el("maj-rechargement").textContent = t("majRechargement");
-    el("maj-rechargement").hidden = !m.recharger;
-    el("maj-version-texte").textContent = t("version") + " " + (m.versionProgramme || t("majInconnue"));
+  // The update just clicked: it shows as running at once, before the program answers.
+  var majCliquee = "";
+  var derniereMaj = null;
 
-    var liste = el("maj-liste");
-    liste.textContent = "";
-    var a = 0;
-    function ligne(texte, libelle, action) {
-      a++;
-      var li = document.createElement("li");
-      li.appendChild(document.createTextNode(texte));
-      if (libelle) {
-        var bouton = document.createElement("button");
-        bouton.type = "button";
-        bouton.className = "btn";
-        bouton.textContent = libelle;
-        bouton.disabled = occupe || !!m.occupe;
-        bouton.addEventListener("click", action);
-        li.appendChild(document.createTextNode(" "));
-        li.appendChild(bouton);
-      }
-      liste.appendChild(li);
-    }
+  // One update card. It is shown when a version is offered, while it runs, and to give the result.
+  function dessinerCarteMaj(nom, c, occupe) {
+    var carte = el("carte-maj-" + nom);
+    carte.hidden = !c.visible;
+    carte.className = "carte attention maj" + (c.rate ? " ratee" : c.fait ? " reussie" : "");
+    el("t-maj-" + nom).textContent = c.titre;
+    el("maj-" + nom + "-version").textContent = c.version;
+    el("maj-" + nom + "-version").hidden = !c.version;
 
-    if (!m.lu) {
-      ligne(t("majNonLu"), "", null);
-    } else {
-      if (m.programmeNouvelle) {
-        ligne(t("majProgNouv") + " " + m.programmeNouvelle, t("majProgBtn"), function () {
-          api().MettreAJourProgramme().then(afficher);
-        });
-      }
-      if (m.addonPublie && m.addonNouvelle) {
-        if (m.addonPresent) {
-          ligne(t("majAddonNouv") + " " + m.addonNouvelle + " (" + (m.addonVersion || t("majInconnue")) + ")",
-            t("majAddonMettre"), installerAddon);
-        } else {
-          ligne(t("majAddonAbsent"), t("majAddonInstaller"), installerAddon);
-        }
-      }
-      if (m.auctionatorAbsent) {
-        ligne(t("majAuctionator"), t("majAuctionatorBtn"), function () {
-          api().OuvrirAuctionator();
-        });
-      }
-    }
+    var suivi = el("maj-" + nom + "-suivi");
+    suivi.hidden = !c.enCours;
+    // A moving bar while there is no percentage to show.
+    var percent = c.etape === "telechargement" && c.pourcent > 0 ? c.pourcent : 0;
+    suivi.className = "maj-suivi" + (percent ? "" : " attendre");
+    var libelle = c.etape === "installation" ? t("majInstallation") : c.etape === "guilde" ? t("majGuilde") : t("majTelechargement");
+    el("maj-" + nom + "-etape").textContent = libelle + (percent ? " " + percent + " %" : "");
+    var barre = el("maj-" + nom + "-barre");
+    barre.firstElementChild.style.width = percent ? percent + "%" : "";
+    barre.setAttribute("aria-valuenow", String(percent));
 
-    var message = el("maj-message");
-    message.textContent = m.message || "";
-    message.hidden = !m.message;
-    message.className = m.erreur ? "avis erreur message" : "avis vide message";
+    var message = el("maj-" + nom + "-message");
+    message.textContent = c.message;
+    message.hidden = !c.message || c.enCours;
+    message.className = "avis message " + (c.rate ? "erreur" : c.fait ? "bien" : "vide");
 
-    el("carte-maj").hidden = !(a > 0 || m.message || m.recharger);
+    var bouton = el("btn-maj-" + nom);
+    bouton.textContent = c.rate ? t("majReessayer") : c.bouton;
+    bouton.hidden = !c.bouton || c.enCours;
+    bouton.disabled = occupe;
   }
 
-  function installerAddon() {
-    api().InstallerAddon().then(afficher);
+  // Draws the two update cards (the program, the addon). Each one only speaks about its own update.
+  function dessinerMaj(m, occupe) {
+    derniereMaj = { m: m, occupe: occupe };
+    el("maj-version-texte").textContent = t("version") + " " + (m.versionProgramme || t("majInconnue"));
+    var bloque = occupe || !!m.occupe || !!majCliquee;
+
+    function enCours(nom) {
+      return majCliquee === nom || (!!m.occupe && m.cible === nom);
+    }
+
+    function message(nom) {
+      return m.cible === nom ? m.message || "" : "";
+    }
+
+    var progEnCours = enCours("programme");
+    var progFait = !!m.programmeInstalle;
+    var progRate = !progEnCours && m.cible === "programme" && !!m.erreur;
+    var nonLu = !m.lu && !!m.erreur && !m.cible;
+    dessinerCarteMaj("programme", {
+      visible: nonLu || progEnCours || progFait || !!m.programmeNouvelle || !!message("programme"),
+      titre: nonLu ? t("maj") : progRate ? t("majProgRate") : progFait ? t("majProgFait") : t("majProgNouv"),
+      version: nonLu ? "" : (m.versionProgramme || t("majInconnue")) + " → " + (m.programmeInstalle || m.programmeNouvelle || ""),
+      enCours: progEnCours, etape: m.cible === "programme" ? m.etape : "", pourcent: m.pourcent,
+      // Said by the window itself: it must stay after the other update takes the program's message.
+      message: nonLu ? t("majNonLu") + " " + (m.message || "") : progFait && !progRate ? t("majProgRelance") : message("programme"),
+      fait: progFait, rate: progRate || nonLu,
+      bouton: m.programmeNouvelle ? t("majProgBtn") : ""
+    }, bloque);
+
+    var addonEnCours = enCours("addon");
+    var addonRate = !addonEnCours && m.cible === "addon" && !!m.erreur;
+    var addonFait = !addonEnCours && !addonRate && !!m.recharger && !m.addonNouvelle;
+    var offert = !!(m.lu && m.addonPublie && m.addonNouvelle);
+    var version = "";
+    if (offert) {
+      version = m.addonPresent ? (m.addonVersion || t("majInconnue")) + " → " + m.addonNouvelle : t("majAddonAbsent");
+    } else if (addonFait) {
+      version = m.addonVersion || "";
+    }
+    var texte = message("addon");
+    if (addonFait) {
+      texte = (texte ? texte + " " : "") + t("majRechargement");
+    }
+    var auctionator = !!(m.lu && m.auctionatorAbsent);
+    dessinerCarteMaj("addon", {
+      visible: addonEnCours || addonFait || offert || !!texte || auctionator,
+      titre: addonRate ? t("majAddonRate") : addonFait ? t("majAddonFait") : offert && m.addonPresent ? t("majAddonNouv") : t("majAddonTitre"),
+      version: version,
+      enCours: addonEnCours, etape: m.cible === "addon" ? m.etape : "", pourcent: m.pourcent,
+      message: texte, fait: addonFait, rate: addonRate,
+      bouton: offert ? (m.addonPresent ? t("majAddonMettre") : t("majAddonInstaller")) : ""
+    }, bloque);
+
+    el("maj-auctionator").hidden = !auctionator;
+    el("maj-auctionator-texte").textContent = t("majAuctionator");
+    el("btn-auctionator").textContent = t("majAuctionatorBtn");
+  }
+
+  function lancerMaj(nom, appel) {
+    majCliquee = nom;
+    // The last state still holds the previous result: the new run starts from nothing.
+    var m = Object.assign({}, derniereMaj.m, { cible: nom, etape: "", pourcent: 0, erreur: false, message: "" });
+    dessinerMaj(m, derniereMaj.occupe);
+    appel().then(function (e) {
+      majCliquee = "";
+      afficher(e);
+    }, function () {
+      majCliquee = "";
+      api().Etat().then(afficher);
+    });
   }
 
   // Draws the guild recipes part: a button and the last message. The button is off while a write runs.
@@ -484,6 +539,19 @@ var RECEPTION_EN = {
     el("btn-guilde").addEventListener("click", function () {
       el("btn-guilde").disabled = true;
       api().MettreAJourGuilde().then(afficher);
+    });
+    el("btn-maj-programme").addEventListener("click", function () {
+      lancerMaj("programme", function () {
+        return api().MettreAJourProgramme();
+      });
+    });
+    el("btn-maj-addon").addEventListener("click", function () {
+      lancerMaj("addon", function () {
+        return api().InstallerAddon();
+      });
+    });
+    el("btn-auctionator").addEventListener("click", function () {
+      api().OuvrirAuctionator();
     });
     el("btn-site").addEventListener("click", function () {
       api().OuvrirSite();

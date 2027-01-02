@@ -57,7 +57,11 @@ type MiseAJourVue struct {
 	Occupe            bool   `json:"occupe"`            // an update is running
 	Message           string `json:"message"`           // one line for the member ("" for none)
 	Erreur            bool   `json:"erreur"`
-	Recharger         bool   `json:"recharger"` // the addon changed: /reload in the game
+	Recharger         bool   `json:"recharger"`         // the addon changed: /reload in the game
+	Cible             string `json:"cible"`             // what Message and Occupe are about: "programme", "addon" or ""
+	Etape             string `json:"etape"`             // step of the running update: "telechargement", "installation", "guilde"
+	Pourcent          int    `json:"pourcent"`          // part downloaded, 0 to 100
+	ProgrammeInstalle string `json:"programmeInstalle"` // program version installed by this window ("" for none)
 }
 
 // GuildeVue is what the window shows about the guild recipes button. Message is translated; no token is in it.
@@ -77,6 +81,9 @@ type majEtat struct {
 	enCours            bool
 	recharger          bool
 	programmeInstallee string // version of the program installed by this window ("" for none)
+	cible              string
+	etape              string
+	pourcent           int
 }
 
 // VariableConfig is the environment variable that replaces the config folder (for tests and the demo only).
@@ -174,6 +181,7 @@ type Service struct {
 
 	// Start with the computer: the registry choice (see demarrage.go). Nil means the real registry.
 	demarrage ReglageDemarrage
+	notifier  func() // tells the window an update moved (nil in tests)
 }
 
 // DossierConfig returns the config folder: the environment variable when set, else the user's folder.
@@ -227,6 +235,7 @@ func (s *Service) Rafraichir() Etat {
 	s.maj.lu = false
 	s.maj.erreur = false
 	s.maj.message = ""
+	s.maj.cible = ""
 	s.maj.versions = serveur.Versions{}
 	s.comptes = nil
 
@@ -609,6 +618,11 @@ func (s *Service) miseAJourLocked() MiseAJourVue {
 		Erreur:           s.maj.erreur,
 		Message:          s.t(s.maj.message),
 		Recharger:        s.maj.recharger,
+		Cible:            s.maj.cible,
+		Etape:            s.maj.etape,
+		Pourcent:         s.maj.pourcent,
+
+		ProgrammeInstalle: s.maj.programmeInstallee,
 	}
 	if s.dossier != "" {
 		v.AddonPresent = dossierExiste(jeu.DossierAddon(s.dossier))
@@ -692,6 +706,7 @@ func (s *Service) lireMisesAJour(c *serveur.Client) {
 	v, err := c.Versions()
 	if err != nil {
 		s.maj.erreur = true
+		s.maj.cible = ""
 		s.maj.message = err.Error()
 		return
 	}
@@ -710,6 +725,7 @@ func (s *Service) MettreAJourProgramme() Etat {
 		s.mu.Unlock()
 		return e
 	}
+	s.maj.cible = "programme"
 	if !s.maj.lu || pub == nil || pub.Version == s.maj.programmeInstallee || !miseajour.PlusRecente(pub.Version, s.version) {
 		s.maj.message = "Aucune nouvelle version du programme à installer."
 		e := s.etatLocked()
@@ -719,10 +735,13 @@ func (s *Service) MettreAJourProgramme() Etat {
 	s.maj.enCours = true
 	s.maj.erreur = false
 	s.maj.message = ""
+	s.maj.etape, s.maj.pourcent = "telechargement", 0
 	exe, config, voulu := s.exe, s.config, *pub
 	s.mu.Unlock()
 
-	err := installerProgramme(exe, config, voulu)
+	s.signaler()
+
+	err := installerProgramme(exe, config, voulu, s.suivre())
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -737,9 +756,49 @@ func (s *Service) MettreAJourProgramme() Etat {
 	return s.etatLocked()
 }
 
+// DefinirNotifieur sets what tells the window that an update moved. Call it before the first update.
+func (s *Service) DefinirNotifieur(notifier func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notifier = notifier
+}
+
+// signaler calls the notifier, without the lock held: the window reads the state again at once.
+func (s *Service) signaler() {
+	s.mu.Lock()
+	notifier := s.notifier
+	s.mu.Unlock()
+	if notifier != nil {
+		notifier()
+	}
+}
+
+// suivre keeps the step of the running update and tells the window when it changed (every 2 % for a download).
+func (s *Service) suivre() func(string, int) {
+	return func(etape string, pourcent int) {
+		s.mu.Lock()
+		change := etape != s.maj.etape || pourcent >= s.maj.pourcent+2 || (pourcent == 100 && s.maj.pourcent != 100)
+		if change {
+			s.maj.etape, s.maj.pourcent = etape, pourcent
+		}
+		s.mu.Unlock()
+		if change {
+			s.signaler()
+		}
+	}
+}
+
+// partRecue is the percentage of a download; 0 when the total is unknown.
+func partRecue(recu, total int64) int {
+	if total <= 0 {
+		return 0
+	}
+	return int(min(recu*100/total, 100))
+}
+
 // installerProgramme downloads the program, checks it, and puts it in place of exe. The settings copy must be in
 // the config folder before the program is replaced: the new program keeps the member's settings from it.
-func installerProgramme(exe, config string, pub serveur.Publication) error {
+func installerProgramme(exe, config string, pub serveur.Publication, suivre func(string, int)) error {
 	r, err := reglages.Charger(config, exe)
 	if err != nil {
 		return err
@@ -751,10 +810,12 @@ func installerProgramme(exe, config string, pub serveur.Publication) error {
 	if err != nil {
 		return err
 	}
+	c.Suivi = func(recu int64) { suivre("telechargement", partRecue(recu, pub.Taille)) }
 	donnees, err := c.Telecharger("/api/livraison/programme?systeme="+systemeCourant(), miseajour.TailleMaxProgramme)
 	if err != nil {
 		return err
 	}
+	suivre("installation", 100)
 	if err := miseajour.VerifierPublication(donnees, pub); err != nil {
 		return err
 	}
@@ -771,6 +832,9 @@ func (s *Service) InstallerAddon() Etat {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.maj.versions.Addon
+	if !s.maj.enCours {
+		s.maj.cible = "addon"
+	}
 	switch {
 	case s.maj.enCours:
 		s.maj.message = "Une mise à jour est déjà en cours."
@@ -795,14 +859,19 @@ func (s *Service) InstallerAddon() Etat {
 	s.maj.enCours = true
 	s.maj.erreur = false
 	s.maj.message = ""
+	s.maj.etape, s.maj.pourcent = "telechargement", 0
 	dossier, config, exe, voulu := s.dossier, s.config, s.exe, *a
 	acces := s.acces
 	s.mu.Unlock()
 
-	err := installerAddon(exe, config, dossier, voulu)
+	s.signaler()
+
+	suivre := s.suivre()
+	err := installerAddon(exe, config, dossier, voulu, suivre)
 	// The guild recipes follow a good install. Their failure never fails the install: it is shown in the guild part.
 	var errGuilde error
 	if err == nil {
+		suivre("guilde", 100)
 		errGuilde = guildeDepuisServeur(exe, config, dossier)
 	}
 
@@ -902,7 +971,7 @@ func masquer(texte, acces string) string {
 }
 
 // installerAddon downloads the addon zip, checks it, and writes its files in the CalimeHV folder.
-func installerAddon(exe, config, dossier string, pub serveur.Publication) error {
+func installerAddon(exe, config, dossier string, pub serveur.Publication, suivre func(string, int)) error {
 	r, err := reglages.Charger(config, exe)
 	if err != nil {
 		return err
@@ -911,10 +980,12 @@ func installerAddon(exe, config, dossier string, pub serveur.Publication) error 
 	if err != nil {
 		return err
 	}
+	c.Suivi = func(recu int64) { suivre("telechargement", partRecue(recu, pub.Taille)) }
 	zipDonnees, err := c.Telecharger("/api/livraison/addon", miseajour.TailleMaxAddon)
 	if err != nil {
 		return err
 	}
+	suivre("installation", 100)
 	if err := miseajour.VerifierPublication(zipDonnees, pub); err != nil {
 		return err
 	}
