@@ -183,3 +183,29 @@ func TestReglagesLitLesDatesDesCases(t *testing.T) {
 		t.Errorf("sans dates, la date doit être 0")
 	}
 }
+
+// TestIdentiteEnEtetes checks that the program's identity goes in headers on every request, and that an empty field
+// is not sent.
+func TestIdentiteEnEtetes(t *testing.T) {
+	var recus http.Header
+	c, _ := serveurFaux(t, func(w http.ResponseWriter, r *http.Request) {
+		recus = r.Header.Clone()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"programme":{},"addon":null}`))
+	})
+	c.Identite = Identite{Programme: "1.2.0", Systeme: "windows", Addon: "0.15.0"}
+	if _, err := c.Versions(); err != nil {
+		t.Fatalf("Versions : %v", err)
+	}
+	if recus.Get("X-CalimeHV-Programme") != "1.2.0" || recus.Get("X-CalimeHV-Systeme") != "windows" ||
+		recus.Get("X-CalimeHV-Addon") != "0.15.0" {
+		t.Errorf("en-têtes d'identité incorrects : %v", recus)
+	}
+	c.Identite = Identite{Programme: "1.2.0"}
+	if _, err := c.Versions(); err != nil {
+		t.Fatalf("Versions : %v", err)
+	}
+	if recus.Get("X-CalimeHV-Addon") != "" || recus.Get("X-CalimeHV-Systeme") != "" {
+		t.Errorf("un champ vide ne doit pas partir : %v", recus)
+	}
+}

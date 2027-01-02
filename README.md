@@ -69,6 +69,10 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 The program connects only to the server written in its settings file, run by the guild's organiser.
 
 - **At start:** it asks the server for the published versions and the member's upload settings.
+- **On every call to the server:** the program's own version, its system (Windows or Mac) and the version of the addon
+  in the game (read from its .toc file, which is only read). They travel in three headers
+  (`X-CalimeHV-Programme`, `X-CalimeHV-Systeme`, `X-CalimeHV-Addon`), so the site can say when the program or the addon
+  is out of date. Only the member sees them. Nothing from the game is sent at start.
 - **Sent to the server:** according to the member's boxes, stock, auctions on sale, gold, professions and Auctionator
   price scans, for the characters the member ticked.
 - **When:** on a click on « Envoyer », and also automatically (box « Envoyer automatiquement », ticked by default)

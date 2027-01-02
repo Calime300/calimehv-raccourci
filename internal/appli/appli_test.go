@@ -199,3 +199,21 @@ func TestPreferencesAllerRetour(t *testing.T) {
 		t.Errorf("préférences relues : %+v", p)
 	}
 }
+
+// TestVersionAddonDuJeu: the version comes from the .toc in the game, and is empty without it.
+func TestVersionAddonDuJeu(t *testing.T) {
+	dossier := t.TempDir()
+	if v := versionAddonDuJeu(dossier); v != "" {
+		t.Fatalf("sans addon : %q", v)
+	}
+	addon := filepath.Join(dossier, "Interface", "AddOns", "CalimeHV")
+	if err := os.MkdirAll(addon, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(addon, "CalimeHV.toc"), []byte("## Interface: 16001\r\n## Version: 0.15.0\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := versionAddonDuJeu(dossier); v != "0.15.0" {
+		t.Fatalf("version lue : %q", v)
+	}
+}

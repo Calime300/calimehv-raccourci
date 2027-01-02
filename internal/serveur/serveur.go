@@ -67,11 +67,21 @@ type Bilan struct {
 	Summary map[string]any
 }
 
+// Identite is what the program tells the server about itself on every request, as headers: its own version, its
+// system ("windows" or "mac") and the version of the addon installed on this PC. An empty field is not sent (the
+// server then keeps what it knows, or counts the version as unknown).
+type Identite struct {
+	Programme string
+	Systeme   string
+	Addon     string
+}
+
 // Client sends requests to one server with one access token.
 type Client struct {
-	Serveur string // address without a trailing slash
-	Acces   string // never printed
-	HTTP    *http.Client
+	Serveur  string // address without a trailing slash
+	Acces    string // never printed
+	HTTP     *http.Client
+	Identite Identite // sent on every request (see Identite)
 }
 
 // VerifierAdresse returns the server address without a trailing slash, or an error.
@@ -145,6 +155,16 @@ func (c *Client) demanderLimite(methode, chemin, typeCorps string, corps []byte,
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Acces)
 	req.Header.Set("User-Agent", "CalimeHV-raccourci")
+	// The program's identity (see Identite): only the fields that are known.
+	if c.Identite.Programme != "" {
+		req.Header.Set("X-CalimeHV-Programme", c.Identite.Programme)
+	}
+	if c.Identite.Systeme != "" {
+		req.Header.Set("X-CalimeHV-Systeme", c.Identite.Systeme)
+	}
+	if c.Identite.Addon != "" {
+		req.Header.Set("X-CalimeHV-Addon", c.Identite.Addon)
+	}
 	if typeCorps != "" {
 		req.Header.Set("Content-Type", typeCorps)
 	}

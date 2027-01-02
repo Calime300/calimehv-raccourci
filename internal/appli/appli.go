@@ -241,11 +241,12 @@ func (s *Service) Rafraichir() Etat {
 		return s.etatLocked()
 	}
 
+	s.dossier = s.trouverDossier()
+	c.Identite = identiteDe(s.dossier)
 	s.lireMisesAJour(c)
 	s.client = c
 	s.acces = r.Acces
 
-	s.dossier = s.trouverDossier()
 	if s.dossier == "" {
 		s.message = "Le programme ne sait pas trouver le dossier du jeu."
 		return s.etatLocked()
@@ -519,7 +520,7 @@ func (s *Service) executer(dossier, config, acces, compte string, notifier func(
 	if err != nil {
 		return envoi.Rapport{}, err
 	}
-	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	c, err := nouveauClient(r.Serveur, r.Acces, dossier)
 	if err != nil {
 		return envoi.Rapport{}, err
 	}
@@ -640,6 +641,45 @@ func (s *Service) DefinirVersion(version string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.version = version
+	versionProgramme = version
+}
+
+// versionProgramme is the program's own version, kept for the calls made outside the lock (see identiteDe).
+// It is set at start by DefinirVersion, before any call to the server.
+var versionProgramme = "dev"
+
+// identiteDe tells the server who is calling: this program's version, its system, and the version of the addon as it
+// is in the game now (so an addon replaced by hand is reported right).
+func identiteDe(dossier string) serveur.Identite {
+	return serveur.Identite{Programme: versionProgramme, Systeme: systemeCourant(), Addon: versionAddonDuJeu(dossier)}
+}
+
+// versionAddonDuJeu reads "## Version" in the addon's .toc file. The game folder is only read. It is empty when the
+// game folder is unknown, the addon is not installed or the line is missing.
+func versionAddonDuJeu(dossier string) string {
+	if dossier == "" {
+		return ""
+	}
+	contenu, err := os.ReadFile(filepath.Join(jeu.DossierAddon(dossier), "CalimeHV.toc"))
+	if err != nil {
+		return ""
+	}
+	for _, ligne := range strings.Split(string(contenu), "\n") {
+		if valeur, trouve := strings.CutPrefix(strings.TrimSpace(ligne), "## Version:"); trouve {
+			return strings.TrimSpace(valeur)
+		}
+	}
+	return ""
+}
+
+// nouveauClient is serveur.Nouveau with the program's identity (see identiteDe) on every request.
+func nouveauClient(adresse, acces, dossier string) (*serveur.Client, error) {
+	c, err := serveur.Nouveau(adresse, acces)
+	if err != nil {
+		return nil, err
+	}
+	c.Identite = identiteDe(dossier)
+	return c, nil
 }
 
 // lireMisesAJour reads the published versions. It sends only the read request and writes nothing.
@@ -703,7 +743,7 @@ func installerProgramme(exe, config string, pub serveur.Publication) error {
 	if err := reglages.VerifierCopie(config); err != nil {
 		return err
 	}
-	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	c, err := nouveauClient(r.Serveur, r.Acces, "")
 	if err != nil {
 		return err
 	}
@@ -842,7 +882,7 @@ func guildeDepuisServeur(exe, config, dossier string) error {
 	if err != nil {
 		return err
 	}
-	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	c, err := nouveauClient(r.Serveur, r.Acces, dossier)
 	if err != nil {
 		return err
 	}
@@ -863,7 +903,7 @@ func installerAddon(exe, config, dossier string, pub serveur.Publication) error 
 	if err != nil {
 		return err
 	}
-	c, err := serveur.Nouveau(r.Serveur, r.Acces)
+	c, err := nouveauClient(r.Serveur, r.Acces, dossier)
 	if err != nil {
 		return err
 	}
