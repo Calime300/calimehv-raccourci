@@ -141,6 +141,17 @@ func (a *App) OuvrirAuctionator() bool {
 	return true
 }
 
+// OuvrirSite opens the site (the settings' server address) in the browser. Nothing is sent.
+// It returns false when there is no valid address to open.
+func (a *App) OuvrirSite() bool {
+	adresse := a.svc.LienSite()
+	if adresse == "" || a.ctx == nil {
+		return false
+	}
+	runtime.BrowserOpenURL(a.ctx, adresse)
+	return true
+}
+
 // CopierRapport copies the report (never the token) to the clipboard.
 func (a *App) CopierRapport() bool {
 	err := runtime.ClipboardSetText(a.ctx, a.svc.Rapport())

@@ -32,6 +32,8 @@ rien. Un programme d'avant ce changement, qui porte ses réglages à la fin, mar
   CalimeHV s'ouvre quand la session Windows s'allume. Le choix est dans le registre de ce PC, et rien n'est envoyé au lancement.
 - **Mises à jour** : le programme et l'addon, après un clic. Après une installation ou une mise à jour de l'addon,
   taper `/reload` en jeu. Auctionator s'installe à part (le programme montre un lien).
+- **Ouvrir le site** : un gros bouton doré « Ouvrir le site ↗ » en haut de la fenêtre ouvre le site de la guilde dans le
+  navigateur. Son adresse vient des réglages ; le bouton n'apparaît que si elle est valide. Rien n'est envoyé.
 - Windows peut avertir que le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
 
 Le bouton « Mettre à jour les recettes de guilde » écrit `Guilde.lua` dans le dossier de l'addon CalimeHV (aussi

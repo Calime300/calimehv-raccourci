@@ -131,6 +131,9 @@ type Etat struct {
 	// Start with the computer: DemarrageDisponible is false on systems without it (the card is then hidden).
 	DemarrageDisponible bool `json:"demarrageDisponible"`
 	Demarrage           bool `json:"demarrage"` // the value is in the Run key of this PC (read each time)
+
+	// Site button: true when the settings copy holds a valid server address (see LienSite).
+	SiteDisponible bool `json:"siteDisponible"`
 }
 
 // Service keeps the state of the window between two calls.
@@ -591,6 +594,7 @@ func (s *Service) etatLocked() Etat {
 			Cle: cle, Nom: s.t(nomEtape(cle)), Etat: etat, Ligne: s.t(ligne),
 		})
 	}
+	e.SiteDisponible = s.LienSite() != ""
 	e.MiseAJour = s.miseAJourLocked()
 	e.Guilde = GuildeVue{Occupe: s.guildeEnCours, Message: s.t(s.guildeMsg), Erreur: s.guildeErreur, Dernier: s.prefs.GuildeDernier}
 	return e
@@ -933,6 +937,26 @@ func (s *Service) LienAuctionator() string {
 		return ""
 	}
 	return LienAuctionator
+}
+
+// LienSite returns the server's address, which is the public address of the site, when the settings copy in the
+// config folder holds a valid one, and "" otherwise. The address is never written in the program: it comes from
+// the settings. The copy is only read here (reglages.Charger may write it, so it is not used). s.config never
+// changes after Nouveau, so no lock is needed; etatLocked calls this with s.mu held.
+func (s *Service) LienSite() string {
+	donnees, err := os.ReadFile(filepath.Join(s.config, reglages.NomFichier))
+	if err != nil {
+		return ""
+	}
+	r, err := reglages.Valider(donnees)
+	if err != nil {
+		return ""
+	}
+	adresse, err := serveur.VerifierAdresse(r.Serveur)
+	if err != nil {
+		return ""
+	}
+	return adresse
 }
 
 // nomEtape gives the French name of a step; the window translates it.

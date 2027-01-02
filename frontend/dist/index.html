@@ -26,7 +26,8 @@
     [hidden] { display: none !important; }
 
     .page { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 96px; }
-    .entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--gold-dim); }
+    .entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--gold-dim); }
+    .entete-droite { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
     .marque { display: flex; align-items: center; gap: 12px; }
     .marque img { width: 52px; height: 52px; flex: none; }
     .marque h1 { font-size: 26px; line-height: 1.1; color: #ffe6a8; }
@@ -140,12 +141,15 @@
         <img src="logo-site.svg" alt="" width="52" height="52">
         <div><h1>CalimeHV</h1><p id="t-sous-titre"></p></div>
       </div>
-      <label class="langue"><span id="t-langue"></span>
-        <select id="langue">
-          <option value="fr">Français</option>
-          <option value="en">English</option>
-        </select>
-      </label>
+      <div class="entete-droite">
+        <button id="btn-site" class="btn principal" type="button" hidden></button>
+        <label class="langue"><span id="t-langue"></span>
+          <select id="langue">
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+      </div>
     </header>
 
     <p id="message" class="avis message" role="status"></p>

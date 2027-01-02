@@ -75,7 +75,8 @@ var RECEPTION_EN = {
       statutEchec: "Échec de l'envoi", statutPasLu: "Envoi impossible pour l'instant", separateur: " : ",
       guilde: "Recettes de guilde",
       guildeNote: "Copie les recettes de la guilde dans l'addon CalimeHV (fichier Guilde.lua). L'addon doit être installé. Après le clic, tape /reload dans le jeu.",
-      guildeBouton: "Mettre à jour les recettes de guilde", guildeDernier: "Dernière mise à jour :"
+      guildeBouton: "Mettre à jour les recettes de guilde", guildeDernier: "Dernière mise à jour :",
+      site: "Ouvrir le site ↗"
     },
     en: {
       sousTitre: "Sends your data to the guild server", langue: "Language", jeu: "Game folder",
@@ -105,7 +106,8 @@ var RECEPTION_EN = {
       statutEchec: "Send failed", statutPasLu: "Cannot send for now", separateur: ": ",
       guilde: "Guild recipes",
       guildeNote: "Copies the guild recipes into the CalimeHV addon (file Guilde.lua). The addon must be installed. After the click, type /reload in the game.",
-      guildeBouton: "Update the guild recipes", guildeDernier: "Last update:"
+      guildeBouton: "Update the guild recipes", guildeDernier: "Last update:",
+      site: "Open the website ↗"
     }
   };
 
@@ -150,6 +152,7 @@ var RECEPTION_EN = {
     el("t-etapes").textContent = t("etapes");
     el("btn-rapport").textContent = t("rapport");
     el("btn-reessayer").textContent = t("reessayer");
+    el("btn-site").textContent = t("site");
     el("t-comptes").textContent = t("comptes");
     el("langue").value = langue;
   }
@@ -183,6 +186,8 @@ var RECEPTION_EN = {
     el("carte-demarrage").hidden = !e.demarrageDisponible;
     el("demarrage").checked = !!e.demarrage;
     el("btn-reessayer").hidden = e.lu || e.occupe;
+    // The site button is shown only when the settings hold a valid server address.
+    el("btn-site").hidden = !e.siteDisponible;
     el("statut").textContent = e.lu ? t("pretLu") : t("pasLu");
 
     var comptes = el("comptes");
@@ -479,6 +484,9 @@ var RECEPTION_EN = {
     el("btn-guilde").addEventListener("click", function () {
       el("btn-guilde").disabled = true;
       api().MettreAJourGuilde().then(afficher);
+    });
+    el("btn-site").addEventListener("click", function () {
+      api().OuvrirSite();
     });
     el("btn-rapport").addEventListener("click", function () {
       api().CopierRapport().then(function (ok) {
