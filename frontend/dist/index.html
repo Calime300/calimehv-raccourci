@@ -15,7 +15,7 @@
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
       background: radial-gradient(1200px 500px at 50% -120px, #2b2214 0, var(--bg) 70%) no-repeat var(--bg);
     }
     button, input, select { font: inherit; color: inherit; }
@@ -25,7 +25,7 @@
     ul { margin: 0; padding: 0; list-style: none; }
     [hidden] { display: none !important; }
 
-    .page { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 96px; }
+    .page { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 24px; flex: 1 0 auto; }
     .entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--gold-dim); }
     .entete-droite { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
     .marque { display: flex; align-items: center; gap: 12px; }
@@ -78,14 +78,16 @@
     .btn.principal:disabled { opacity: .5; }
     .btn.discret { min-height: 30px; font-size: 13px; color: var(--muted); }
 
-    /* The main action stays at the bottom of the window, always in reach. */
+    /* The main action stays at the bottom of the window, always in reach. Sticky, not fixed: it keeps its own room, so
+       it never hides the end of the page, whatever its height. */
     .barre {
-      position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-      justify-content: space-between; padding: 10px 18px; background: #100e0ae6; border-top: 1px solid var(--gold-dim);
+      position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px;
+      padding: 10px 18px; background: #100e0a; border-top: 1px solid var(--gold-dim); box-shadow: 0 -8px 16px #0008;
     }
-    .barre .etat { color: var(--muted); font-size: 13px; min-width: 0; }
+    .barre .etat { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+    .barre .ligne { flex: none; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
 
-    /* Send details card: always open, placed above the game folder card. */
+    /* Send details card: always open. */
     .etapes table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
     .etapes td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; color: var(--muted); }
     td.etat { white-space: nowrap; width: 90px; }
@@ -161,6 +163,17 @@
       <p id="maj-rechargement" class="avis bien" hidden></p>
     </section>
 
+    <!-- Always open, near the top. app.js sets the colour class and the bar. -->
+    <section class="carte etapes" id="carte-etapes">
+      <h2 id="t-etapes"></h2>
+      <div class="envoi-entete">
+        <strong id="envoi-statut" role="status"></strong>
+        <span id="envoi-compte"></span>
+      </div>
+      <div class="barre-envoi" id="envoi-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="envoi-statut"><span id="envoi-remplissage"></span></div>
+      <table><tbody id="etapes"></tbody></table>
+    </section>
+
     <!-- Guild recipes: written in the addon folder after a click. Always shown; the program explains when the addon is missing. -->
     <section class="carte guilde" id="carte-guilde">
       <h2 id="t-guilde"></h2>
@@ -170,17 +183,6 @@
         <span class="lu" id="guilde-dernier"></span>
       </div>
       <p id="guilde-message" class="avis message" role="status" hidden></p>
-    </section>
-
-    <!-- Always open, above the game folder card. app.js sets the colour class and the bar. -->
-    <section class="carte etapes" id="carte-etapes">
-      <h2 id="t-etapes"></h2>
-      <div class="envoi-entete">
-        <strong id="envoi-statut" role="status"></strong>
-        <span id="envoi-compte"></span>
-      </div>
-      <div class="barre-envoi" id="envoi-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="envoi-statut"><span id="envoi-remplissage"></span></div>
-      <table><tbody id="etapes"></tbody></table>
     </section>
 
     <section class="carte" id="carte-dossier">
